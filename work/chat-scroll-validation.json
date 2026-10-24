@@ -1,0 +1,8 @@
+{
+  "live_capture_without_printwindow": true,
+  "scroll_positions_tested": 24,
+  "consecutive_wheel_moves": 72,
+  "positions_needing_extra_repaint": [],
+  "pixel_identical_to_clean_repaint": true,
+  "text_and_image_bubbles": true
+}

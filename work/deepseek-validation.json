@@ -5,6 +5,7 @@
   "sender_name_prefixes": false,
   "shortcut_hint_removed": true,
   "outside_activation_dismisses_chat": true,
+  "scroll_repaint": "24 live pixel comparisons and 72 consecutive wheel moves passed",
   "image_input": "one user-selected image per message, no automatic capture",
   "fixed_model": "deepseek-flash",
   "max_output_tokens": 1024,
@@ -15,10 +16,10 @@
   "legacy_agent_server_stopped": true,
   "key_storage": "Windows DPAPI, D:/AI/DeepSeek/data/pet-chat.json",
   "history_on_disk": false,
-  "executable_sha256": "d1a2b8d68eb943738b3c22cfea23ff1f006e994c3e891495a1c913fc279bcc2d",
-  "executable_bytes": 296845416,
+  "executable_sha256": "14c3d1e6fc85c9c5fd6da9c8cd04c14305ea99dcf77b7ae1a0a6f345f494d7cd",
+  "executable_bytes": 296845540,
   "installed_executable": {
-    "pid": 28964,
+    "pid": 29440,
     "visible": true,
     "layered": true,
     "chat_visible_and_responsive": true
@@ -35,12 +36,14 @@
     "test_project_layout.py: 3 passed",
     "test_chat_ui.py: native bubbles, long text, scroll, selection and asynchronous animation passed",
     "test_chat_features.py: image attachment, dismiss and draft preservation passed",
+    "test_chat_scroll.py: live pixels identical to a clean redraw at all tested positions",
     "verify_text_chat.py: real API image understanding and computer-operation refusal passed",
     "verify_packaged_chat.py: real file picker, image understanding and dismiss in frozen EXE passed"
   ],
   "validation_reports": [
     "chat-ui-validation.json",
     "chat-features-validation.json",
+    "chat-scroll-validation.json",
     "text-chat-live-validation.json",
     "chat-package-validation.json"
   ]

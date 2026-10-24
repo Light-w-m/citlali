@@ -36,6 +36,7 @@ class BubbleTranscript:
             ('ShowScrollBar', W.BOOL, (W.HWND, C.c_int, W.BOOL)),
             ('SetScrollInfo', C.c_int, (W.HWND, C.c_int, C.POINTER(SCROLLINFO), W.BOOL)),
             ('GetScrollInfo', W.BOOL, (W.HWND, C.c_int, C.POINTER(SCROLLINFO))),
+            ('RedrawWindow', W.BOOL, (W.HWND, C.POINTER(W.RECT), W.HRGN, W.UINT)),
         ):
             a.signature(a.user, name, result, *arguments)
         a.signature(a.gdi, 'GetTextExtentPoint32W', W.BOOL, W.HDC, W.LPCWSTR, C.c_int, C.POINTER(W.SIZE))
@@ -63,7 +64,7 @@ class BubbleTranscript:
             image = record[2] if len(record)>2 else None
             role = role if role in self.COLOURS else 'notice'
             text = text.replace('\r\n', '\n').replace('\r', '\n').replace('\n', '\r\n')
-            style = 0x50000844 | (1 if role == 'notice' else 0)  # multiline, read-only, no HTML or links
+            style = 0x54000844 | (1 if role == 'notice' else 0)  # clipped siblings, multiline, read-only
             hwnd = a.user.CreateWindowExW(0, 'EDIT', text, style, 0, 0, 1, 1,
                 self.hwnd, None, self.chat.owner.instance, None)
             if not hwnd:
@@ -99,7 +100,7 @@ class BubbleTranscript:
                 if item['role'] == 'notice':x = (width-bubble_width)//2
                 hwnd = item['hwnd']
                 text_width = max(1, bubble_width-2*px)
-                a.user.SetWindowPos(hwnd, None, x+px, y+py-self.offset, text_width, round(48*dpi), 0x0014)
+                a.user.SetWindowPos(hwnd, None, x+px, y+py-self.offset, text_width, round(48*dpi), 0x011c)
                 # Set the wrap width explicitly before counting *all* lines.
                 rect = W.RECT(0, 0, text_width, 1000000)
                 a.user.SendMessageW(hwnd, 0x00B4, 0, C.addressof(rect))
@@ -108,7 +109,7 @@ class BubbleTranscript:
                 height = text_height+2*py+image_space
                 item.update(x=x, y=y, width=bubble_width, height=height, lines=lines, px=px, py=py,
                             preview=preview,image_space=image_space,text_height=text_height)
-                a.user.SetWindowPos(hwnd, None, x+px, y+py+image_space-self.offset, text_width, max(1,text_height), 0x0014)
+                a.user.SetWindowPos(hwnd, None, x+px, y+py+image_space-self.offset, text_width, max(1,text_height), 0x011c)
                 a.user.ShowWindow(hwnd,5 if item['text'] else 0)
                 rect.bottom = max(1,text_height)
                 a.user.SendMessageW(hwnd, 0x00B3, 0, C.addressof(rect))
@@ -139,10 +140,13 @@ class BubbleTranscript:
         finally:self.laying_out = False
 
     def place_bubbles(self):
+        # A clipped EDIT's saved pixels can include another bubble's old
+        # background. Discard them and suppress intermediate move paints, then
+        # repaint the viewport AND its child text controls at their final places.
         for item in self.bubbles:
             self.api.user.SetWindowPos(item['hwnd'], None, item['x']+item['px'], item['y']+item['py']+item['image_space']-self.offset,
-                item['width']-2*item['px'], max(1,item['text_height']), 0x0014)
-        self.api.user.InvalidateRect(self.hwnd, None, True)
+                item['width']-2*item['px'], max(1,item['text_height']), 0x011c)
+        self.api.user.RedrawWindow(self.hwnd, None, None, 0x0185)
 
     def scroll_to(self, offset):
         offset = max(0, min(self.maximum, round(offset)))
