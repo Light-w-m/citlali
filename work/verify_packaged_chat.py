@@ -86,6 +86,7 @@ try:
     bubble_rects={}
     @callback
     def inspect_bubble(hwnd,_):
+        if not user.IsWindowVisible(hwnd):return True
         kind=C.create_unicode_buffer(32)
         user.GetClassNameW(hwnd,kind,len(kind))
         if kind.value.upper()!='EDIT':return True

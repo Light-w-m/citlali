@@ -1,0 +1,19 @@
+{
+  "real_send_receive_messages_retained": 32,
+  "display_history_messages_tested": 602,
+  "earliest_and_latest_messages_reachable": true,
+  "api_context_still_limited_to_pairs": 8,
+  "native_scroll_range": 136808,
+  "focused_input_wheel_over_history": true,
+  "direct_and_queued_wheel_delivery": true,
+  "fine_wheel_delta_accumulation": true,
+  "wheel_over_input_or_settings_does_not_scroll_history": true,
+  "focused_text_selection_survives_scroll": true,
+  "native_text_controls_follow_visible_messages": true,
+  "maximum_text_controls_during_150_scrolls": 4,
+  "scroll_seconds": 2.609,
+  "incoming_reply_preserves_reading_position": true,
+  "new_user_message_returns_to_latest": true,
+  "close_reopen_and_clear": true,
+  "native_callback_errors": []
+}

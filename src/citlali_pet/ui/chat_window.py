@@ -246,7 +246,6 @@ class ChatWindow:
             deepseek.load_api_key()
         except deepseek.ChatError as error:
             self.records.append(('notice',str(error)))
-            self.records = self.records[-20:]
             self.render_transcript()
             self.status = '请检查输入或 API Key 设置。'
             self.refresh_busy()
@@ -280,7 +279,6 @@ class ChatWindow:
             if error:
                 self.status = error
                 self.records.append(('notice',error))
-                self.records = self.records[-20:]
                 self.render_transcript()
             else:
                 self.attachment = image
@@ -303,7 +301,6 @@ class ChatWindow:
             self.history = self.history[-8:]
             self.records.append(('assistant',answer))
             self.status = ''
-        self.records = self.records[-20:]
         self.render_transcript()
         self.refresh_attachment()
         self.refresh_busy()
@@ -343,6 +340,7 @@ class ChatWindow:
 
     def input_proc(self, hwnd, message, wparam, lparam):
         a = self.api
+        if message == 0x020A and self.route_wheel(wparam,lparam):return 0
         if message == 0x010D:self.composing = True
         elif message == 0x010E:self.composing = False
         elif message == 0x0100 and wparam == 13 and not self.composing and not a.user.GetKeyState(16)&0x8000:
@@ -357,9 +355,22 @@ class ChatWindow:
             return 0
         return a.user.CallWindowProcW(self.input_original,hwnd,message,wparam,lparam)
 
+    def route_wheel(self, wparam, lparam):
+        if not self.hwnd or self.settings_visible:return False
+        # Windows can deliver the wheel to the focused input even while the
+        # pointer is over history. WM_MOUSEWHEEL carries signed screen pixels.
+        x,y = C.c_short(lparam&0xffff).value,C.c_short((lparam>>16)&0xffff).value
+        rect = W.RECT()
+        self.api.user.GetWindowRect(self.transcript.hwnd,C.byref(rect))
+        if rect.left <= x < rect.right and rect.top <= y < rect.bottom:
+            self.transcript.mouse_wheel(wparam)
+            return True
+        return False
+
     def dialog_key(self, message):
         if not self.hwnd or (message.hWnd != self.hwnd and message.hWnd not in self.controls.values()
                              and not self.transcript.contains(message.hWnd)):return False
+        if message.message == 0x020A and self.route_wheel(message.wParam,message.lParam):return True
         if message.message == 0x0100 and message.wParam == 9:
             names = ('key','save','back','settings','close') if self.settings_visible else ('input','send','image','clear','settings','close')
             if self.attachment and not self.settings_visible:names = names+('remove_image',)
@@ -394,6 +405,9 @@ class ChatWindow:
 
     def window_proc(self, hwnd, message, wparam, lparam):
         a = self.api
+        if message == 0x020A:
+            self.route_wheel(wparam,lparam)
+            return 0
         if message == 0x0006 and (wparam&0xffff) == 0 and not self.modal_depth:
             # Defer destruction until Windows finishes transferring activation.
             a.user.PostMessageW(hwnd,0x8047,0,0)
