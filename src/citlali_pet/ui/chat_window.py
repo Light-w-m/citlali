@@ -304,6 +304,8 @@ class ChatWindow:
         self.render_transcript()
         self.refresh_attachment()
         self.refresh_busy()
+        if not error:
+            self.owner.show_chat_expression(deepseek.message_text(question),answer)
         if self.hwnd and not self.settings_visible and not self.owner.qa_mode:
             # Do not steal focus if the user has returned to another application.
             if self.api.user.GetFocus() in self.controls.values():

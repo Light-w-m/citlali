@@ -17,6 +17,7 @@ from .animation.frame_stream import FrameArchive, FrameStream
 from .ui.expressions import ExpressionBadge, ExpressionPicker, StickerLibrary
 from .ui.pet_menu import PinkMenu, monitor_work_area
 from .ui.chat_window import ChatWindow
+from .ui.chat_reactions import choose_expression
 from .animation.playback import Playback
 from .audio.voice_library import VoiceLibrary
 from .audio.voices import VoicePicker, VoicePlayer
@@ -154,6 +155,7 @@ class DesktopPet:
         self.expression = None
         self.expression_key = None
         self.expression_expires_at = None
+        self.last_chat_expression_at = float('-inf')
         self.stickers = StickerLibrary(APP_DIR/'assets'/'expressions', RESOURCE_DIR/'assets'/'expressions')
         self.voices = VoiceLibrary(APP_DIR,RESOURCE_DIR)
         try:
@@ -713,6 +715,26 @@ class DesktopPet:
 
     def show_interaction_expression(self,interaction):
         self.show_expression(self.interaction_random.choice(self.INTERACTION_EXPRESSIONS[interaction]))
+
+    def show_chat_expression(self, question, answer):
+        # A passive sticker is the only chat reaction. Keep manual selections
+        # and ongoing interactions, and never replay a reply after chat closes.
+        if (not self.chat or not self.chat.hwnd or self.chat.settings_visible
+                or self.expression or self.popup or self.drag_offset
+                or self.drag_motion.visible or self.stomp_motion.visible):
+            return False
+        now = time.perf_counter()
+        if now-self.last_chat_expression_at < 15.0:return False
+        key = choose_expression(question,answer)
+        if key not in ('blush','wink'):return False
+        try:
+            self.stickers.path(key)
+        except FileNotFoundError:
+            logging.warning('Chat expression is unavailable: %s',key)
+            return False
+        self.show_expression(key)
+        self.last_chat_expression_at = now
+        return True
 
     def show_expression(self,key,*,reset_timer=True):
         if key is not None:self.stickers.path(key)

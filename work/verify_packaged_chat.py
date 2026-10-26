@@ -27,6 +27,7 @@ for name,result,args in (
     ('PostMessageW',W.BOOL,(W.HWND,W.UINT,C.c_size_t,long)),
     ('GetWindow',W.HWND,(W.HWND,W.UINT)),
     ('IsWindowVisible',W.BOOL,(W.HWND,)),
+    ('GetWindowLongW',W.LONG,(W.HWND,C.c_int)),
 ):
     fn=getattr(user,name);fn.restype,fn.argtypes=result,args
 kernel.OpenProcess.argtypes=[W.DWORD,W.BOOL,W.DWORD];kernel.OpenProcess.restype=W.HANDLE
@@ -50,7 +51,7 @@ def inspect(hwnd,_):
 
 
 env=os.environ.copy();env['TEMP']=env['TMP']=r'D:\AI\DeepSeek\tmp'
-process=subprocess.Popen([str(EXE),'--qa-seconds','60','--qa-standing','--qa-chat'],cwd=EXE.parent,env=env)
+process=subprocess.Popen([str(EXE),'--qa-seconds','120','--qa-standing','--qa-chat'],cwd=EXE.parent,env=env)
 parent=None
 try:
     deadline=time.monotonic()+18
@@ -168,6 +169,35 @@ try:
         if '蓝' in vision and '圆' in vision and any(word in vision for word in ('橙','橘')):break
         time.sleep(.1)
     assert '蓝' in vision and '圆' in vision and any(word in vision for word in ('橙','橘')),vision
+    # A successful friendly exchange must also create the passive chat sticker
+    # in the frozen app, without enabling any model tools.
+    compliment=C.create_unicode_buffer('你真的好可爱呀')
+    assert user.SendMessageW(input_hwnd,0x000C,0,C.cast(compliment,C.c_void_p).value)
+    user.PostMessageW(chat,0x0111,701,0)
+    stickers=[]
+    @callback
+    def inspect_sticker(hwnd,_):
+        title=C.create_unicode_buffer(128)
+        user.GetWindowTextW(hwnd,title,len(title))
+        pid=W.DWORD();user.GetWindowThreadProcessId(hwnd,C.byref(pid))
+        if title.value=='茜特菈莉 · 表情' and pid.value==chat_pid.value and user.IsWindowVisible(hwnd):
+            stickers.append(hwnd)
+        return True
+    deadline=time.monotonic()+30
+    while time.monotonic()<deadline:
+        stickers.clear();user.EnumWindows(inspect_sticker,0)
+        if stickers:break
+        time.sleep(.05)
+    assert len(stickers)==1,'Successful chat did not display its expression'
+    style=user.GetWindowLongW(stickers[0],-20)
+    assert style&0x08000000 and style&0x00000020 and style&0x00080000
+    assert user.SendMessageW(stickers[0],0x0084,0,0)==-1
+    assert user.SendMessageW(stickers[0],0x0021,0,0)==3
+    panel_rect,sticker_rect=W.RECT(),W.RECT()
+    user.GetWindowRect(chat,C.byref(panel_rect))
+    user.GetWindowRect(stickers[0],C.byref(sticker_rect))
+    assert (sticker_rect.right<=panel_rect.left or sticker_rect.left>=panel_rect.right
+            or sticker_rect.bottom<=panel_rect.top or sticker_rect.top>=panel_rect.bottom)
     user.PostMessageW(chat,0x0006,0,parent)
     deadline=time.monotonic()+3
     while user.IsWindow(chat) and time.monotonic()<deadline:time.sleep(.05)
@@ -177,6 +207,8 @@ try:
             'local_agent_server_required':False,'sender_names_in_transcript':False,
             'conversation_view':'native_left_right_bubbles','frozen_bubble_alignment_verified':True,
             'real_native_image_picker':True,'image_preview_in_exe':True,
+            'successful_reply_expression_in_exe':True,'expression_click_through_no_activate':True,
+            'expression_avoids_chat_panel':True,
             'real_vision_reply':vision,'outside_activation_dismisses_only_chat':True}
     (ROOT/'work/chat-package-validation.json').write_text(json.dumps(result,indent=2)+'\n')
     print(json.dumps(result,indent=2))

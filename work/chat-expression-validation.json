@@ -1,0 +1,16 @@
+{
+  "successful_chat_reply_triggers_blush_and_wink": true,
+  "only_existing_blush_and_wink_assets": true,
+  "expression_seconds": 5,
+  "minimum_interval_seconds": 15,
+  "cooldown_boundary_and_no_replacement": true,
+  "manual_expression_and_interaction_take_priority": true,
+  "errors_settings_and_late_replies_do_not_react": true,
+  "factual_questions_and_negated_requests_do_not_react": true,
+  "transparent_click_through_no_focus_stealing": true,
+  "sticker_avoids_chat_panel_and_follows_pet": true,
+  "animation_continues_during_reaction": true,
+  "native_callback_errors": [],
+  "extra_api_requests": 0,
+  "chat_history_saved_to_disk": false
+}

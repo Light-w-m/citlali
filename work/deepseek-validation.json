@@ -10,6 +10,18 @@
   "display_history_limit": null,
   "api_context_pairs": 8,
   "native_text_controls": "visible messages plus at most one offscreen focused selection",
+  "chat_expressions": {
+    "allowed": [
+      "blush",
+      "wink"
+    ],
+    "local_keyword_rules": true,
+    "display_seconds": 5,
+    "minimum_interval_seconds": 15,
+    "extra_api_requests": 0,
+    "manual_expression_takes_priority": true,
+    "avoids_chat_panel": true
+  },
   "image_input": "one user-selected image per message, no automatic capture",
   "fixed_model": "deepseek-flash",
   "max_output_tokens": 1024,
@@ -20,10 +32,10 @@
   "legacy_agent_server_stopped": true,
   "key_storage": "Windows DPAPI, D:/AI/DeepSeek/data/pet-chat.json",
   "history_on_disk": false,
-  "executable_sha256": "9246a31ac39e9b536803eab6fd48db6fb03053b122c1117de362595fddb54ac9",
-  "executable_bytes": 296846787,
+  "executable_sha256": "ef400b353fef85c1363ab9e4fae3956543402699ba9193a4e980ac0df5268786",
+  "executable_bytes": 296852651,
   "installed_executable": {
-    "pid": 32172,
+    "pid": 9648,
     "visible": true,
     "layered": true,
     "chat_visible_and_responsive": true
@@ -42,6 +54,8 @@
     "test_chat_features.py: image attachment, dismiss and draft preservation passed",
     "test_chat_scroll.py: live pixels identical to a clean redraw at all tested positions",
     "test_chat_long_history.py: 602 messages, focused wheel routing, selection and bounded visible controls passed",
+    "test_chat_reactions.py: keyword, negation, factual and quoted text cases passed",
+    "test_chat_expression_ui.py: native blush/wink, cooldown, focus, transparency and animation passed",
     "verify_text_chat.py: real API image understanding and computer-operation refusal passed",
     "verify_packaged_chat.py: real file picker, image understanding and dismiss in frozen EXE passed"
   ],
@@ -50,6 +64,7 @@
     "chat-features-validation.json",
     "chat-scroll-validation.json",
     "chat-long-history-validation.json",
+    "chat-expression-validation.json",
     "text-chat-live-validation.json",
     "chat-package-validation.json"
   ]

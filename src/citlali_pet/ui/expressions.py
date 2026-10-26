@@ -160,7 +160,9 @@ class ExpressionBadge(PinkMenu):
     def follow(self):
         a, owner = self.api, self.owner
         pose = owner.visual_pose
-        placement = (owner.x, owner.y, owner.scale, pose)
+        chat = getattr(owner,'chat',None)
+        if chat and not chat.hwnd:chat = None
+        placement = (owner.x, owner.y, owner.scale, pose, chat.hwnd if chat else None)
         if getattr(self, 'placement', None) == placement:
             return
         self.placement = placement
@@ -171,6 +173,20 @@ class ExpressionBadge(PinkMenu):
         monitor = monitor_work_area(a, owner.x+owner.width//2, owner.y+owner.height//2)
         x = max(monitor.left+4, min(x, monitor.right-self.width-4))
         y = max(monitor.top+4, min(y, monitor.bottom-self.height-4))
+        if chat:
+            # Use the panel's target position so pet movement never leaves the
+            # sticker one frame behind the chat. Keep it outside readable text.
+            cx,cy = chat.position()
+            right,bottom = cx+chat.width,cy+chat.height
+            if x < right and x+self.width > cx and y < bottom and y+self.height > cy:
+                gap = max(4,round(8*owner.scale))
+                candidates = ((x,cy-self.height-gap),(x,bottom+gap),
+                              (cx-self.width-gap,y),(right+gap,y))
+                fits = [(bx,by) for bx,by in candidates
+                        if monitor.left+4 <= bx <= monitor.right-self.width-4
+                        and monitor.top+4 <= by <= monitor.bottom-self.height-4]
+                if fits:
+                    x,y = min(fits,key=lambda point:(point[0]-x)**2+(point[1]-y)**2)
         if (x, y) != (self.x, self.y):
             self.x, self.y = x, y
             a.user.SetWindowPos(self.hwnd, None, x, y, 0, 0, 0x0001 | 0x0004 | 0x0010)
