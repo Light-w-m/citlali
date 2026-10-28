@@ -15,7 +15,23 @@ import zlib
 from PIL import Image, ImageChops, WebPImagePlugin
 
 
+class _ObsoleteFrame(Exception):
+    """A background decode no longer belongs to the requested lookahead."""
+
+
+_decode_state = threading.local()
+
+
+def _check_required():
+    # The worker scopes this callback to one read. Standalone archive/asset
+    # callers retain the ordinary synchronous behavior without a callback.
+    required = getattr(_decode_state, 'required', None)
+    if required is not None and not required():
+        raise _ObsoleteFrame()
+
+
 def pack_frame(rgba):
+    _check_required()
     bbox = rgba.getbbox()
     if bbox is None:
         raise ValueError('Empty animation frame')
@@ -33,6 +49,7 @@ def resize_native(pixels, box, canvas, size):
     source coordinates and exactly the same Lanczos coefficients. Zero padding
     preserves edge taps; native-size playback needs no resampling at all.
     """
+    _check_required()
     x,y,right,bottom=box
     tile=Image.frombytes('RGBA',(right-x,bottom-y),pixels)
     if size == canvas:
@@ -52,6 +69,7 @@ def resize_native(pixels, box, canvas, size):
     crop=(round(left*sx)-source[0],round(top*sy)-source[1],
           round(end_x*sx)-source[0],round(end_y*sy)-source[1])
     resized=padded.resize((end_x-left,end_y-top),Image.Resampling.LANCZOS,box=crop)
+    _check_required()
     result=pack_frame(resized)
     result['offset']=(left+result['offset'][0],top+result['offset'][1])
     return result
@@ -77,7 +95,9 @@ class PreparedLoopCache:
         return None,epoch,writable
 
     def remember(self,key,frame,epoch):
+        _check_required()
         payload=zlib.compress(frame['pixels'],1)
+        _check_required()
         with self.lock:
             if epoch != self.epoch or self.full or key in self.frames:return
             if self.bytes+len(payload)>self.limit:
@@ -139,8 +159,12 @@ class FrameArchive:
         # A short dependency chain shares its native bytes between neighboring
         # reads. Keep this cache bounded, including when resizing or warming a
         # different animation. Resizing runs outside the decoder lock.
+        _check_required()
         key = name, number
         with self.raw_lock:
+            # Other pool threads can have waited here for an old animation or
+            # size. Do not let them perform more obsolete serialized decodes.
+            _check_required()
             if key in self.raw_cache:
                 self.raw_cache.move_to_end(key)
                 return self.raw_cache[key]
@@ -149,8 +173,10 @@ class FrameArchive:
             with self.sources[name].open('rb') as source:
                 source.seek(offset)
                 encoded = source.read(length)
+            _check_required()
             with Image.open(io.BytesIO(encoded)) as source:
                 tile = source.convert('RGBA')
+            _check_required()
             if tile.size != (right-x,bottom-y):
                 raise ValueError('Invalid compact frame dimensions')
             base = frame.get('base')
@@ -174,15 +200,19 @@ class FrameArchive:
             return result
 
     def read(self, name, number, size):
+        _check_required()
         if name != 'standing':return self._read_frame(name,number,size)
         key=number,size
         cached,epoch,writable=self.loop_cache.lookup(key)
-        if cached is not None:return cached
+        if cached is not None:
+            _check_required()
+            return cached
         frame=self._read_frame(name,number,size)
         if writable:self.loop_cache.remember(key,frame,epoch)
         return frame
 
     def _read_frame(self, name, number, size):
+        _check_required()
         if self.formats[name] == 2:
             pixels,box = self._native(name,number)
             return resize_native(pixels,box,self.canvas,size)
@@ -192,7 +222,9 @@ class FrameArchive:
         with self.sources[name].open('rb') as source:
             source.seek(offset)
             data = source.read(length)
+        _check_required()
         pixels = zlib.decompress(data)
+        _check_required()
         width, height = right-x, bottom-y
         if len(pixels) != width*height*4:
             raise ValueError('Invalid frame record')
@@ -296,6 +328,19 @@ class FrameStream:
         with self.condition:
             self.condition.notify_all()
 
+    def _decode(self, key, generation):
+        def required():
+            with self.condition:
+                return not self.stopped and generation == self.generation and key in self._desired()
+        _decode_state.required = required
+        try:
+            _check_required()
+            frame = self.archive.read(*key)
+            _check_required()
+            return frame
+        finally:
+            del _decode_state.required
+
     def _work(self):
         pending = {}
         pool = ThreadPoolExecutor(max_workers=3, thread_name_prefix='PetFrameDecode')
@@ -306,11 +351,18 @@ class FrameStream:
                         return
                     desired = self._desired()
                     for key, (generation, future) in list(pending.items()):
+                        if generation != self.generation or key not in desired:
+                            # Queued work can be cancelled outright. A running
+                            # native decode stops at its next required check.
+                            if future.cancel() or future.done():
+                                del pending[key]
+                            continue
                         if not future.done():
                             continue
-                        frame = future.result()
                         del pending[key]
-                        if generation != self.generation or key not in desired:
+                        try:
+                            frame = future.result()
+                        except _ObsoleteFrame:
                             continue
                         previous = self.cache.pop(key, None)
                         if previous:
@@ -326,7 +378,7 @@ class FrameStream:
                         self.condition.notify_all()
                     missing = [key for key in desired if key not in self.cache and key not in pending]
                     for key in missing[:max(0, 3-len(pending))]:
-                        future = pool.submit(self.archive.read, *key)
+                        future = pool.submit(self._decode, key, self.generation)
                         pending[key] = self.generation, future
                         future.add_done_callback(self._wake)
                     # Completion callbacks wake us without waiting on an old

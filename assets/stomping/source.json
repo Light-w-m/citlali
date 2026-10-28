@@ -1115,6 +1115,7 @@
     "morph_duration_seconds": 0.6,
     "endpoint": "pixel-exact standing frame 0; continue at standing frame 1",
     "runtime_outro_blending": false,
-    "endpoint_camera_or_pose_cut": false
+    "endpoint_camera_or_pose_cut": false,
+    "reference_frame0_sha256": "9d363aa73a81aceb1b1f7826b8c219b17bdc82d5c3462ecb9181824d4f57cb48"
   }
 }

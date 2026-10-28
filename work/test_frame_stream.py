@@ -6,7 +6,7 @@ import time
 import unittest
 
 sys.path.insert(0,str(Path(__file__).resolve().parent.parent/'src'))
-from citlali_pet.animation.frame_stream import FrameStream
+from citlali_pet.animation.frame_stream import FrameStream, _check_required
 
 
 def wait_until(predicate):
@@ -26,6 +26,69 @@ class Archive:
 
 
 class FrameStreamTests(unittest.TestCase):
+    def test_plan_switch_skips_old_reads_waiting_for_the_native_decoder(self):
+        entered,release=threading.Event(),threading.Event()
+        class SerializedArchive(Archive):
+            def __init__(self):
+                self.decoder=threading.Lock()
+                self.started=[]
+                self.heavy=[]
+                self.started_lock=threading.Lock()
+                self.first_decoder=threading.Event()
+            def read(self,name,number,size):
+                with self.started_lock:
+                    self.started.append((name,number))
+                    if len(self.started)==3:entered.set()
+                if name=='standing' and number!=0:
+                    self.first_decoder.wait(3)
+                with self.decoder:
+                    # Same cancellation point as FrameArchive._native after
+                    # acquiring raw_lock; waiting threads have not decoded yet.
+                    _check_required()
+                    self.heavy.append((name,number))
+                    if (name,number)==('standing',0):
+                        self.first_decoder.set()
+                        self.released=release.wait(3)
+                    _check_required()
+                    return super().read(name,number,size)
+        archive=SerializedArchive()
+        stream=FrameStream(archive)
+        try:
+            stream.request('standing',0,(32,32))
+            self.assertTrue(entered.wait(2))
+            stream.request('dragging',0,(32,32))
+            release.set()
+            self.assertEqual(stream.get('dragging',0,(32,32))['size'],(32,32))
+            self.assertTrue(archive.released)
+            self.assertEqual([key for key in archive.heavy if key[0]=='standing'],[('standing',0)])
+            self.assertIsNone(stream.error)
+            self.assertLessEqual(stream.peak_cache_frames,12)
+            self.assertLessEqual(stream.peak_cache_bytes,24*1024**2)
+        finally:
+            release.set()
+            stream.close()
+
+    def test_failure_from_an_obsolete_plan_does_not_break_its_replacement(self):
+        entered,release=threading.Event(),threading.Event()
+        class OldFailureArchive(Archive):
+            def read(self,name,number,size):
+                if (name,number)==('standing',0):
+                    entered.set()
+                    release.wait(3)
+                    raise ValueError('An obsolete frame failed')
+                return super().read(name,number,size)
+        stream=FrameStream(OldFailureArchive())
+        try:
+            stream.request('standing',0,(32,32))
+            self.assertTrue(entered.wait(2))
+            stream.request('dragging',0,(32,32))
+            release.set()
+            self.assertEqual(stream.get('dragging',0,(32,32))['size'],(32,32))
+            self.assertIsNone(stream.error)
+        finally:
+            release.set()
+            stream.close()
+
     def test_warming_does_not_interrupt_active_plan_and_switch_is_ready(self):
         stream=FrameStream(Archive())
         try:

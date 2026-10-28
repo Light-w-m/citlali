@@ -1,5 +1,4 @@
 """A reversible short fade and independent media clock for the grabbed pose."""
-from PIL import Image
 
 
 class DragMotion:
@@ -47,15 +46,11 @@ def blend_frames(base, frame, size, weight):
         return frame
     if weight <= 0:
         return base
-    # Both inputs already contain premultiplied BGRA: blend those channels
-    # directly, including alpha, so transparent edges never acquire a halo.
-    layers = []
-    for tile in (base,frame):
-        layer = Image.new('RGBA',size)
-        layer.paste(Image.frombytes('RGBA',tile['size'],tile['pixels'],'raw','BGRA'),tile['offset'])
-        layers.append(layer)
     weight = weight*weight*(3-2*weight)
-    mixed = Image.blend(*layers,weight)
-    bounds = mixed.getbbox()
-    tile = mixed.crop(bounds)
-    return {'pixels':tile.tobytes('raw','BGRA'),'offset':bounds[:2],'size':tile.size}
+    # A standing body and a grabbed close-up have different silhouettes. A
+    # dissolve draws both as ghosts, and allocates two full canvases per tick.
+    # Fade one pose out, then the other in, scaling premultiplied colour and
+    # alpha together. Work only on the visible tile and retain its exact bounds.
+    chosen,opacity = (base or frame,1-2*weight) if weight < .5 else (frame,2*weight-1)
+    table = bytes(round(i*opacity) for i in range(256))
+    return dict(chosen,pixels=chosen['pixels'].translate(table))

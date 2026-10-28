@@ -127,7 +127,7 @@ try:
     assert app.user.SendMessageW(pet.hwnd,0x0084,0,(pet.x | (pet.y << 16))) == -1
     report = {'all_186_frames_and_checksums':True,'transparent_premultiplied_edges_and_margins':True,
               'native_drag_starts_gif':True,'previous_action_phase_held_and_resumed':True,
-              'release_crossfade_and_fast_regrab':True,'resize_during_drag':True,
+              'single_pose_release_and_fast_regrab':True,'resize_during_drag':True,
               'drag_animation_while_main_paused':True,'capture_loss_fades_back':True,
               'interaction_expression_preserved':True,'single_bounded_frame_cache':True}
     (ROOT/'work'/'dragging-validation.json').write_text(json.dumps(report,indent=2)+'\n')

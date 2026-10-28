@@ -285,8 +285,13 @@ class DesktopPet:
                 phase=walk.elapsed % animation['duration']
                 render_index = min(bisect_right(animation['endpoints'],phase),len(animation['frames'])-1)
                 render_name = walk.name
-                base = self.stream.get(self.current,index,size) if not walk.active else walk.entry_frame
-                frame = walk.blend(self.stream.get(walk.name,render_index,size),size,base)
+                # This fade displays one pose at a time. Do not decode both
+                # sides or switch the reader's plan twice during each exit tick.
+                if walk.weight < .5:
+                    base = walk.entry_frame if walk.active else self.stream.get(self.current,index,size)
+                    frame = walk.blend(base,size,base)
+                else:
+                    frame = walk.blend(self.stream.get(walk.name,render_index,size),size,None)
         elif self.stomp_motion.visible and not self.stomp_motion.preparing:
             base = self.stream.get(self.current,index,size) if self.stomp_motion.held_frame is None else None
             if base is not None:
@@ -311,7 +316,12 @@ class DesktopPet:
             phase=self.drag_motion.elapsed%animation['duration']
             render_index=min(bisect_right(animation['endpoints'],phase),len(animation['frames'])-1)
             render_name='dragging'
-            frame=self.drag_motion.blend(self.stream.get('dragging',render_index,size),size)
+            if self.drag_motion.weight < .5:
+                source=self.drag_motion.entry_frame if self.drag_motion.active else self.drag_motion.held_frame
+                if not self.drag_motion.active:self.stream.request(self.current,index,size)
+            else:
+                source=self.stream.get('dragging',render_index,size)
+            frame=self.drag_motion.blend(source,size)
         else:
             self.drag_motion.clear()
             self.stomp_motion.clear()
@@ -429,6 +439,8 @@ class DesktopPet:
                     # standing frame is already held from initial preparation.
                     self.stream.prefetch()
         self.drag_motion.advance(dt)
+        if self.drag_motion.active and self.drag_motion.weight >= 1 and not self.stomp_motion.visible:
+            self.warm_stomp()
         unused=self.stomp_motion.advance(dt)
         if was_stomping and not stomp.preparing:
             if not stomp.visible and not self.paused:
@@ -441,6 +453,7 @@ class DesktopPet:
         if self.paused and not (was_interacting or interacting):return
         previous=self.current
         if not self.paused and not (was_interacting or interacting):
+            self.warm_main_transition(dt)
             self.clock.advance(dt)
         self.current=self.clock.current
         self.elapsed=self.clock.position
@@ -466,6 +479,17 @@ class DesktopPet:
         if index!=self.last_frame or drag_changed or stomp_changed or (was_interacting and not interacting):self.draw(index)
         if was_stomping and not interacting:
             self.stream.prefetch()
+
+    def warm_main_transition(self, seconds=0):
+        # The next action's first frames share the decoder budget with the
+        # outgoing pose. Prepare them before its recorded ending is reached.
+        future=copy.copy(self.clock)
+        future.advance(max(0,seconds)+.25)
+        keys=[]
+        if future.current != self.clock.current:
+            count=len(self.animations[future.current]['frames'])
+            keys=[(future.current,i,(self.width,self.height)) for i in range(min(3,count))]
+        self.stream.prefetch(keys)
 
     def start_walking(self):
         if not all(name in self.animations for name in ('walking_left','walking_right')):
@@ -666,7 +690,8 @@ class DesktopPet:
                 self.drag_motion.start(self.displayed_frame,base)
             else:
                 self.drag_motion.start(self.displayed_frame)
-            self.warm_stomp()
+            self.stream.prefetch()
+            self.stream.request('dragging',self.drag_index(),(self.width,self.height))
             self.last_frame=-1
 
     def try_stomp(self, now):

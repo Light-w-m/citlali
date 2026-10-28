@@ -23,7 +23,8 @@
       "native_frames": true,
       "full_character_and_pillow": true,
       "endpoint_blend_ms": 200,
-      "standing_contours_repaired": true
+      "standing_contours_repaired": true,
+      "endpoint_transition": "motion-aligned constant-speed bridge, one registered silhouette"
     },
     "reading": {
       "file": "reading-obs.webp",
@@ -39,7 +40,8 @@
       "native_frames": true,
       "full_character_and_pillow": true,
       "endpoint_blend_ms": 200,
-      "standing_contours_repaired": true
+      "standing_contours_repaired": true,
+      "endpoint_transition": "motion-aligned constant-speed bridge, one registered silhouette"
     },
     "drinking": {
       "file": "drinking-obs.webp",
@@ -55,7 +57,8 @@
       "native_frames": true,
       "full_character_and_pillow": true,
       "endpoint_blend_ms": 200,
-      "standing_contours_repaired": true
+      "standing_contours_repaired": true,
+      "endpoint_transition": "motion-aligned constant-speed bridge, one registered silhouette"
     }
   },
   "coverage": "Full character and cushion with detached spawn/shrink frames and sideways return travel; common standing endpoints and shared original proportions.",
@@ -65,5 +68,16 @@
     "ribbons": "current-frame costume fabric segmentation; no tracked background pixels",
     "shared_standing_endpoints_repaired": true
   },
-  "playback_pack": "pet-frames.json"
+  "playback_pack": "pet-frames.json",
+  "motion_cleanup": {
+    "version": 1,
+    "date": "2026-10-28",
+    "endpoint_frames_each_side": 12,
+    "canonical_unchanged": true,
+    "shoulder_star_frames": [
+      23,
+      30
+    ],
+    "source_capture_holds_preserved": true
+  }
 }

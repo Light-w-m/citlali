@@ -91,7 +91,11 @@ def repair():
     metadata=json.loads((FOLDER/'source.json').read_text())
     reference=ROOT/'assets/standing-obs.webp';reference_sha=hashlib.sha256(reference.read_bytes()).hexdigest()
     if metadata.get('handoff_repair',{}).get('version')==1:
-        assert metadata['handoff_repair']['reference_sha256']==reference_sha,'Rebuild the original stomp before changing its idle reference'
+        frame_sha=metadata['handoff_repair'].get('reference_frame0_sha256')
+        if frame_sha:
+            assert hashlib.sha256(Image.open(reference).convert('RGBA').tobytes()).hexdigest()==frame_sha,'Idle endpoint changed'
+        else:
+            assert metadata['handoff_repair']['reference_sha256']==reference_sha,'Rebuild the original stomp before changing its idle reference'
         print('Stomp handoff repair is up to date.',flush=True);return
     index=json.loads((FOLDER/'pet-frames.json').read_text());records=index['animations']['stomping']['frames']
     target=np.asarray(Image.open(reference).convert('RGBA'))

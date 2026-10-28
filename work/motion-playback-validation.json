@@ -1,0 +1,450 @@
+{
+  "date": "2026-10-28",
+  "scale": 1.3,
+  "canvas": [
+    728,
+    624
+  ],
+  "baseline_exe_sha256": "ef400b353fef85c1363ab9e4fae3956543402699ba9193a4e980ac0df5268786",
+  "tested_and_installed_exe_sha256": "8dda262c2106d888c349544dc13aca69b654aef1fb66a2940029ebd481fd2a12",
+  "profiling_seconds": {
+    "main": 54,
+    "drag": 9,
+    "stomp": 8,
+    "walk": 10
+  },
+  "gap_metric": "Unique media frame indices within each contiguous action segment; first paint and inter-action boundaries excluded. Render timing includes cold first paint.",
+  "primary_animation_samples": {
+    "standing": {
+      "drawn_frames": 1223,
+      "fps": 59.949,
+      "p95_gap_ms": 18.332,
+      "p99_gap_ms": 19.007,
+      "max_gap_ms": 42.434,
+      "gaps_over_34ms": 2,
+      "gaps_over_50ms": 0,
+      "p99_render_ms": 4.066,
+      "max_render_ms": 55.325
+    },
+    "reading": {
+      "drawn_frames": 1071,
+      "fps": 59.949,
+      "p95_gap_ms": 18.852,
+      "p99_gap_ms": 19.945,
+      "max_gap_ms": 37.535,
+      "gaps_over_34ms": 1,
+      "gaps_over_50ms": 0,
+      "p99_render_ms": 4.725,
+      "max_render_ms": 6.822
+    },
+    "drinking": {
+      "drawn_frames": 944,
+      "fps": 59.935,
+      "p95_gap_ms": 18.366,
+      "p99_gap_ms": 19.636,
+      "max_gap_ms": 43.948,
+      "gaps_over_34ms": 1,
+      "gaps_over_50ms": 0,
+      "p99_render_ms": 4.358,
+      "max_render_ms": 7.539
+    },
+    "dragging": {
+      "drawn_frames": 370,
+      "fps": 60.162,
+      "p95_gap_ms": 19.869,
+      "p99_gap_ms": 21.654,
+      "max_gap_ms": 24.824,
+      "gaps_over_34ms": 0,
+      "gaps_over_50ms": 0,
+      "p99_render_ms": 5.248,
+      "max_render_ms": 7.811
+    },
+    "stomping": {
+      "drawn_frames": 295,
+      "fps": 59.783,
+      "p95_gap_ms": 18.144,
+      "p99_gap_ms": 19.708,
+      "max_gap_ms": 45.036,
+      "gaps_over_34ms": 1,
+      "gaps_over_50ms": 0,
+      "p99_render_ms": 4.785,
+      "max_render_ms": 6.797
+    },
+    "walking_left": {
+      "drawn_frames": 260,
+      "fps": 59.917,
+      "p95_gap_ms": 18.865,
+      "p99_gap_ms": 21.051,
+      "max_gap_ms": 22.953,
+      "gaps_over_34ms": 0,
+      "gaps_over_50ms": 0,
+      "p99_render_ms": 5.226,
+      "max_render_ms": 7.425
+    },
+    "walking_right": {
+      "drawn_frames": 254,
+      "fps": 59.964,
+      "p95_gap_ms": 18.597,
+      "p99_gap_ms": 19.223,
+      "max_gap_ms": 21.587,
+      "gaps_over_34ms": 0,
+      "gaps_over_50ms": 0,
+      "p99_render_ms": 4.262,
+      "max_render_ms": 5.11
+    }
+  },
+  "before": {
+    "main": {
+      "standing": {
+        "drawn_frames": 1223,
+        "fps": 59.959,
+        "p95_gap_ms": 18.181,
+        "p99_gap_ms": 18.854,
+        "max_gap_ms": 39.765,
+        "gaps_over_34ms": 1,
+        "gaps_over_50ms": 0,
+        "p99_render_ms": 2.48,
+        "max_render_ms": 38.231
+      },
+      "drinking": {
+        "drawn_frames": 944,
+        "fps": 59.969,
+        "p95_gap_ms": 18.121,
+        "p99_gap_ms": 19.013,
+        "max_gap_ms": 38.922,
+        "gaps_over_34ms": 1,
+        "gaps_over_50ms": 0,
+        "p99_render_ms": 2.298,
+        "max_render_ms": 10.146
+      },
+      "reading": {
+        "drawn_frames": 1069,
+        "fps": 59.864,
+        "p95_gap_ms": 18.142,
+        "p99_gap_ms": 18.667,
+        "max_gap_ms": 42.692,
+        "gaps_over_34ms": 3,
+        "gaps_over_50ms": 0,
+        "p99_render_ms": 2.706,
+        "max_render_ms": 8.588
+      }
+    },
+    "drag": {
+      "standing": {
+        "drawn_frames": 170,
+        "fps": 59.859,
+        "p95_gap_ms": 18.142,
+        "p99_gap_ms": 19.376,
+        "max_gap_ms": 37.607,
+        "gaps_over_34ms": 1,
+        "gaps_over_50ms": 0,
+        "p99_render_ms": 7.115,
+        "max_render_ms": 35.143
+      },
+      "dragging": {
+        "drawn_frames": 369,
+        "fps": 60.217,
+        "p95_gap_ms": 18.947,
+        "p99_gap_ms": 20.259,
+        "max_gap_ms": 28.481,
+        "gaps_over_34ms": 0,
+        "gaps_over_50ms": 0,
+        "p99_render_ms": 10.082,
+        "max_render_ms": 27.272
+      }
+    },
+    "stomp": {
+      "standing": {
+        "drawn_frames": 148,
+        "fps": 59.947,
+        "p95_gap_ms": 18.11,
+        "p99_gap_ms": 20.23,
+        "max_gap_ms": 23.062,
+        "gaps_over_34ms": 0,
+        "gaps_over_50ms": 0,
+        "p99_render_ms": 3.354,
+        "max_render_ms": 35.222
+      },
+      "dragging": {
+        "drawn_frames": 35,
+        "fps": 60.991,
+        "p95_gap_ms": 18.778,
+        "p99_gap_ms": 23.826,
+        "max_gap_ms": 23.826,
+        "gaps_over_34ms": 0,
+        "gaps_over_50ms": 0,
+        "p99_render_ms": 27.491,
+        "max_render_ms": 27.491
+      },
+      "stomping": {
+        "drawn_frames": 295,
+        "fps": 59.779,
+        "p95_gap_ms": 17.995,
+        "p99_gap_ms": 20.197,
+        "max_gap_ms": 38.245,
+        "gaps_over_34ms": 1,
+        "gaps_over_50ms": 0,
+        "p99_render_ms": 9.6,
+        "max_render_ms": 12.8
+      }
+    },
+    "walk": {
+      "standing": {
+        "drawn_frames": 84,
+        "fps": 60.339,
+        "p95_gap_ms": 18.572,
+        "p99_gap_ms": 19.037,
+        "max_gap_ms": 23.386,
+        "gaps_over_34ms": 0,
+        "gaps_over_50ms": 0,
+        "p99_render_ms": 4.698,
+        "max_render_ms": 36.726
+      },
+      "walking_left": {
+        "drawn_frames": 261,
+        "fps": 59.75,
+        "p95_gap_ms": 18.918,
+        "p99_gap_ms": 21.492,
+        "max_gap_ms": 34.885,
+        "gaps_over_34ms": 1,
+        "gaps_over_50ms": 0,
+        "p99_render_ms": 6.654,
+        "max_render_ms": 20.755
+      },
+      "walking_right": {
+        "drawn_frames": 254,
+        "fps": 59.976,
+        "p95_gap_ms": 18.896,
+        "p99_gap_ms": 19.339,
+        "max_gap_ms": 23.554,
+        "gaps_over_34ms": 0,
+        "gaps_over_50ms": 0,
+        "p99_render_ms": 4.758,
+        "max_render_ms": 5.535
+      }
+    }
+  },
+  "after": {
+    "main": {
+      "standing": {
+        "drawn_frames": 1223,
+        "fps": 59.949,
+        "p95_gap_ms": 18.332,
+        "p99_gap_ms": 19.007,
+        "max_gap_ms": 42.434,
+        "gaps_over_34ms": 2,
+        "gaps_over_50ms": 0,
+        "p99_render_ms": 4.066,
+        "max_render_ms": 55.325
+      },
+      "drinking": {
+        "drawn_frames": 944,
+        "fps": 59.935,
+        "p95_gap_ms": 18.366,
+        "p99_gap_ms": 19.636,
+        "max_gap_ms": 43.948,
+        "gaps_over_34ms": 1,
+        "gaps_over_50ms": 0,
+        "p99_render_ms": 4.358,
+        "max_render_ms": 7.539
+      },
+      "reading": {
+        "drawn_frames": 1071,
+        "fps": 59.949,
+        "p95_gap_ms": 18.852,
+        "p99_gap_ms": 19.945,
+        "max_gap_ms": 37.535,
+        "gaps_over_34ms": 1,
+        "gaps_over_50ms": 0,
+        "p99_render_ms": 4.725,
+        "max_render_ms": 6.822
+      }
+    },
+    "drag": {
+      "standing": {
+        "drawn_frames": 171,
+        "fps": 59.926,
+        "p95_gap_ms": 18.274,
+        "p99_gap_ms": 19.129,
+        "max_gap_ms": 21.48,
+        "gaps_over_34ms": 0,
+        "gaps_over_50ms": 0,
+        "p99_render_ms": 2.211,
+        "max_render_ms": 45.914
+      },
+      "dragging": {
+        "drawn_frames": 370,
+        "fps": 60.162,
+        "p95_gap_ms": 19.869,
+        "p99_gap_ms": 21.654,
+        "max_gap_ms": 24.824,
+        "gaps_over_34ms": 0,
+        "gaps_over_50ms": 0,
+        "p99_render_ms": 5.248,
+        "max_render_ms": 7.811
+      }
+    },
+    "stomp": {
+      "standing": {
+        "drawn_frames": 148,
+        "fps": 59.929,
+        "p95_gap_ms": 18.5,
+        "p99_gap_ms": 21.301,
+        "max_gap_ms": 30.082,
+        "gaps_over_34ms": 0,
+        "gaps_over_50ms": 0,
+        "p99_render_ms": 7.598,
+        "max_render_ms": 34.696
+      },
+      "dragging": {
+        "drawn_frames": 36,
+        "fps": 59.855,
+        "p95_gap_ms": 18.546,
+        "p99_gap_ms": 19.31,
+        "max_gap_ms": 19.31,
+        "gaps_over_34ms": 0,
+        "gaps_over_50ms": 0,
+        "p99_render_ms": 4.284,
+        "max_render_ms": 4.284
+      },
+      "stomping": {
+        "drawn_frames": 295,
+        "fps": 59.783,
+        "p95_gap_ms": 18.144,
+        "p99_gap_ms": 19.708,
+        "max_gap_ms": 45.036,
+        "gaps_over_34ms": 1,
+        "gaps_over_50ms": 0,
+        "p99_render_ms": 4.785,
+        "max_render_ms": 6.797
+      }
+    },
+    "walk": {
+      "standing": {
+        "drawn_frames": 84,
+        "fps": 59.855,
+        "p95_gap_ms": 18.062,
+        "p99_gap_ms": 25.144,
+        "max_gap_ms": 35.019,
+        "gaps_over_34ms": 1,
+        "gaps_over_50ms": 0,
+        "p99_render_ms": 6.382,
+        "max_render_ms": 35.863
+      },
+      "walking_left": {
+        "drawn_frames": 260,
+        "fps": 59.917,
+        "p95_gap_ms": 18.865,
+        "p99_gap_ms": 21.051,
+        "max_gap_ms": 22.953,
+        "gaps_over_34ms": 0,
+        "gaps_over_50ms": 0,
+        "p99_render_ms": 5.226,
+        "max_render_ms": 7.425
+      },
+      "walking_right": {
+        "drawn_frames": 254,
+        "fps": 59.964,
+        "p95_gap_ms": 18.597,
+        "p99_gap_ms": 19.223,
+        "max_gap_ms": 21.587,
+        "gaps_over_34ms": 0,
+        "gaps_over_50ms": 0,
+        "p99_render_ms": 4.262,
+        "max_render_ms": 5.11
+      }
+    }
+  },
+  "cache_peaks": {
+    "playback-qa.json": {
+      "peak_cache_frames": 12,
+      "peak_cache_bytes": 8733980,
+      "native_cache_peak_bytes": 11433816,
+      "loop_cache_peak_bytes": 8288701
+    },
+    "drag-playback-qa.json": {
+      "peak_cache_frames": 12,
+      "peak_cache_bytes": 8701236,
+      "native_cache_peak_bytes": 11488480,
+      "loop_cache_peak_bytes": 8288701
+    },
+    "stomp-playback-qa.json": {
+      "peak_cache_frames": 12,
+      "peak_cache_bytes": 8701236,
+      "native_cache_peak_bytes": 11480572,
+      "loop_cache_peak_bytes": 8288701
+    },
+    "walk-playback-qa.json": {
+      "peak_cache_frames": 12,
+      "peak_cache_bytes": 7769340,
+      "native_cache_peak_bytes": 10242192,
+      "loop_cache_peak_bytes": 8288701
+    }
+  },
+  "isolated_transition_benchmark_ms": {
+    "dragging": {
+      "old_full_canvas": 5.3711,
+      "single_pose": 0.2736,
+      "median_reduction_percent": 94.91
+    },
+    "stomping": {
+      "old_full_canvas": 4.2451,
+      "single_pose": 0.192,
+      "median_reduction_percent": 95.48
+    }
+  },
+  "source_asset_report": "work/motion-asset-validation.json",
+  "all_2556_compact_frames_pixel_exact_to_repaired_sources": true,
+  "stomp_boot_separation_current_frames_checked": 40,
+  "stomp_endpoint_pixel_exact_at_sizes": [
+    [
+      336,
+      288
+    ],
+    [
+      560,
+      480
+    ],
+    [
+      728,
+      624
+    ],
+    [
+      840,
+      720
+    ]
+  ],
+  "actual_exe_stomp_scales": [
+    0.6,
+    1.0,
+    1.3
+  ],
+  "actual_exe_walking_scales": [
+    0.7,
+    1.3
+  ],
+  "verification_scripts_passed": [
+    "test_frame_stream.py",
+    "test_loop_cache.py",
+    "test_motion_transitions.py",
+    "test_playback.py",
+    "test_walking.py",
+    "test_pixel_surface.py",
+    "test_project_layout.py",
+    "test_resizing.py",
+    "test_dragging.py",
+    "test_shaking.py",
+    "validate_compact_pack.py",
+    "verify_packaged_dragging.py",
+    "verify_packaged_stomping.py",
+    "verify_packaged_walking.py"
+  ],
+  "legacy_historical_handoff_comparison": "Not rerun: before-stomp-handoff-fix-20261023 backup is unavailable. Current foot separation and four-size endpoint checked above; stomp media is unchanged.",
+  "known_limits": [
+    "Occasional 38-45 ms main-action gaps remain in this run; average FPS does not imply perfectly uniform delivery.",
+    "Drinking source holds one pose for approximately 150 ms (f25 through f33). Synthetic interpolation was rejected because it warped the cushion/knee; native action frames retained.",
+    "Fast motion blur already in original recordings and the previously accepted dragging GIF framing are retained."
+  ],
+  "installed_visible_layered_responsive": true,
+  "preferences_preserved": true
+}

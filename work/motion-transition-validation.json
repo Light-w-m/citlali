@@ -1,0 +1,12 @@
+{
+  "dragging": {
+    "old_full_canvas": 5.3711,
+    "single_pose": 0.2736,
+    "median_reduction_percent": 94.91
+  },
+  "stomping": {
+    "old_full_canvas": 4.2451,
+    "single_pose": 0.192,
+    "median_reduction_percent": 95.48
+  }
+}
