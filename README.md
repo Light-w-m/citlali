@@ -57,6 +57,8 @@ EXE 和窗口图标使用用户提供的抱枕图片，内置 16、24、32、48�
 
 跺脚末尾使用与当前站立素材一致的精确终点，取消运行时的第二次收尾叠化和提前推进的站立时钟。脚间黑块、靴子保留及四档尺寸的终点比对见 `work/stomp-handoff-validation.json`，实际 EXE 的完整收尾与接续帧率见 `work/stomp-package-validation.json`。
 
+跺脚收腿时两腿、裙摆及右袖内侧误留的棕色岩壁另作局部透明清理。通过双腿位置、已有透明区域与岩壁颜色种子确认背景，保留原皮肤边缘、金色饰边和紫色布片，避免全局删除棕色。296 帧的时长、头发、靴子、取景及精确待机终点保持不变；对比见 `work/stomp-interior-comparison.png`，完整检查见 `work/stomp-interior-validation.json`，可复用脚本为 `work/repair_stomp_interior.py` 和 `work/validate_stomp_interior.py`。
+
 站立服装两侧的粉色飘带按每帧真实布料轮廓抠图，修复旧追踪轮廓偏移时把青色背景留在飘带内的问题。喝饮料、读书的站立起止画面同步修复，全部 1914 个主动作帧的区域外可见像素、透明度与时序均验证一致；颜色与实际播放检查见 `work/standing-ribbon-validation.json` 和 `work/standing-package-validation.json`。
 
 素材记录在 `references/obs-source.json`，帧数、时长和编码信息在 `assets/manifest.json`。完整取景参考保存在 `references/requested-full-framing.png`。以前的处理脚本和小型预览保留供历史对照，大型素材留在本机。
