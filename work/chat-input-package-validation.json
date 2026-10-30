@@ -1,0 +1,90 @@
+{
+  "native_input_lines": 80,
+  "draft_chars": 1758,
+  "samples": [
+    {
+      "recipient": "input",
+      "queued": false,
+      "before": 40,
+      "up": 37,
+      "down": 40,
+      "roundtrip_ms": 0.0
+    },
+    {
+      "recipient": "button",
+      "queued": false,
+      "before": 40,
+      "up": 37,
+      "down": 40,
+      "roundtrip_ms": 0.0
+    },
+    {
+      "recipient": "chat",
+      "queued": false,
+      "before": 40,
+      "up": 37,
+      "down": 40,
+      "roundtrip_ms": 0.0
+    },
+    {
+      "recipient": "history",
+      "queued": false,
+      "before": 40,
+      "up": 37,
+      "down": 40,
+      "roundtrip_ms": 0.0
+    },
+    {
+      "recipient": "history_bubble",
+      "queued": false,
+      "before": 40,
+      "up": 37,
+      "down": 40,
+      "roundtrip_ms": 15.0
+    },
+    {
+      "recipient": "input",
+      "queued": true,
+      "before": 40,
+      "up": 37,
+      "down": 40,
+      "roundtrip_ms": 110.0
+    },
+    {
+      "recipient": "button",
+      "queued": true,
+      "before": 40,
+      "up": 37,
+      "down": 40,
+      "roundtrip_ms": 110.0
+    },
+    {
+      "recipient": "chat",
+      "queued": true,
+      "before": 40,
+      "up": 37,
+      "down": 40,
+      "roundtrip_ms": 110.0
+    },
+    {
+      "recipient": "history",
+      "queued": true,
+      "before": 40,
+      "up": 37,
+      "down": 40,
+      "roundtrip_ms": 110.0
+    },
+    {
+      "recipient": "history_bubble",
+      "queued": true,
+      "before": 40,
+      "up": 37,
+      "down": 40,
+      "roundtrip_ms": 125.0
+    }
+  ],
+  "all_recipients_scroll_draft_both_directions": true,
+  "draft_and_selection_preserved": true,
+  "api_requests": 0,
+  "recorded_baseline": false
+}

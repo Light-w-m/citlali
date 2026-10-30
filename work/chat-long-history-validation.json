@@ -11,7 +11,7 @@
   "focused_text_selection_survives_scroll": true,
   "native_text_controls_follow_visible_messages": true,
   "maximum_text_controls_during_150_scrolls": 4,
-  "scroll_seconds": 2.609,
+  "scroll_seconds": 1.377,
   "incoming_reply_preserves_reading_position": true,
   "new_user_message_returns_to_latest": true,
   "close_reopen_and_clear": true,

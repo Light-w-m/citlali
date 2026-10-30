@@ -46,6 +46,7 @@ class ChatWindow:
         self.status = ''
         self.composing = False
         self.suppress_enter = False
+        self.input_wheel_remainder = 0
         self.font = self.bold_font = self.brush = self.white_brush = None
 
     def bind_api(self):
@@ -59,6 +60,7 @@ class ChatWindow:
             ('SetFocus', W.HWND, (W.HWND,)),
             ('GetFocus', W.HWND, ()),
             ('GetKeyState', C.c_short, (C.c_int,)),
+            ('SystemParametersInfoW', W.BOOL, (W.UINT,W.UINT,C.c_void_p,W.UINT)),
             ('EnableWindow', W.BOOL, (W.HWND,W.BOOL)),
             ('GetDpiForWindow', W.UINT, (W.HWND,)),
             ('SetWindowLongPtrW', C.c_ssize_t, (W.HWND,C.c_int,C.c_ssize_t)),
@@ -130,7 +132,8 @@ class ChatWindow:
             0x02000000 | 0x00200000,self.TRANSCRIPT)
         self.transcript = BubbleTranscript(self,transcript)
         input_hwnd = self.add_control('input','EDIT',self.draft,(16,306,308,58),
-            0x00010000 | 0x00000004 | 0x00000040 | 0x00001000,self.INPUT)
+            0x00010000 | 0x00200000 | 0x00000004 | 0x00000040 | 0x00001000,self.INPUT)
+        self.input_wheel_remainder = 0
         a.user.SendMessageW(input_hwnd,0x00C5,deepseek.MAX_INPUT,0)
         self.input_callback = a.WNDPROC(self.input_proc)
         self.input_original = a.user.SetWindowLongPtrW(input_hwnd,-4,C.cast(self.input_callback,C.c_void_p).value)
@@ -367,7 +370,28 @@ class ChatWindow:
         if rect.left <= x < rect.right and rect.top <= y < rect.bottom:
             self.transcript.mouse_wheel(wparam)
             return True
+        self.api.user.GetWindowRect(self.controls['input'],C.byref(rect))
+        if rect.left <= x < rect.right and rect.top <= y < rect.bottom:
+            self.scroll_input(wparam)
+            return True
         return False
+
+    def scroll_input(self, wparam):
+        # Consume the wheel here instead of forwarding it to EDIT: an
+        # unhandled child wheel can propagate back to its parent recursively.
+        # EM_LINESCROLL leaves the caret, selection and draft untouched.
+        self.input_wheel_remainder += C.c_short((wparam>>16)&0xffff).value
+        steps = int(self.input_wheel_remainder/120)
+        self.input_wheel_remainder -= steps*120
+        if not steps:return
+        lines = W.UINT(3)
+        if not self.api.user.SystemParametersInfoW(0x0068,0,C.byref(lines),0):lines.value = 3
+        hwnd = self.controls['input']
+        if lines.value == 0xffffffff:
+            for _ in range(abs(steps)):
+                self.api.user.SendMessageW(hwnd,0x00B5,2 if steps>0 else 3,0)
+        elif lines.value:
+            self.api.user.SendMessageW(hwnd,0x00B6,0,-steps*lines.value)
 
     def dialog_key(self, message):
         if not self.hwnd or (message.hWnd != self.hwnd and message.hWnd not in self.controls.values()

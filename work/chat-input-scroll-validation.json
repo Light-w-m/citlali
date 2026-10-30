@@ -1,0 +1,30 @@
+{
+  "long_draft_profiles": [
+    {
+      "chars": 1746,
+      "wrapped_lines": 76
+    },
+    {
+      "chars": 1980,
+      "wrapped_lines": 90
+    }
+  ],
+  "direct_and_queued_focus_targets": [
+    "input",
+    "history_bubble",
+    "history",
+    "button",
+    "chat"
+  ],
+  "bidirectional_scroll": true,
+  "fine_wheel_accumulation": true,
+  "system_line_page_and_disabled_settings": true,
+  "text_selection_focus_and_history_preserved": true,
+  "rapid_queued_wheel_messages": 400,
+  "input_pixels_match_clean_repaint": true,
+  "native_scrollbar_reaches_both_ends": true,
+  "close_reopen_keeps_draft": true,
+  "short_input_no_parent_child_recursion": true,
+  "api_requests": 0,
+  "native_callback_errors": []
+}

@@ -36,7 +36,6 @@ def install(backup):
         if original.exists() and not saved.exists():shutil.copy2(original,saved)
     subprocess.run([os.sys.executable,str(ROOT/'work/close_pet.py')],check=True)
     settings=ROOT/'pet-settings.json'
-    preferences=digest(settings) if settings.exists() else None
     for attempt in range(100):
         try:
             shutil.copy2(source,target)
@@ -45,6 +44,9 @@ def install(backup):
             if attempt==99:raise
             time.sleep(.1)
     assert digest(target)==expected
+    # WM_CLOSE is posted asynchronously. Copying succeeds after the old EXE
+    # releases its file, including its final preferences write on shutdown.
+    preferences=digest(settings) if settings.exists() else None
     user=C.WinDLL('user32',use_last_error=True)
     kernel=C.WinDLL('kernel32',use_last_error=True)
     callback=C.WINFUNCTYPE(W.BOOL,W.HWND,W.LPARAM)

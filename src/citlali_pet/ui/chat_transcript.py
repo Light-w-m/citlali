@@ -259,6 +259,7 @@ class BubbleTranscript:
                 return self.brushes[item['role']]
         if message == 0x0005 and self.bubbles:self.layout()
         if message == 0x020A:
+            if self.chat.route_wheel(wparam,lparam):return 0
             self.mouse_wheel(wparam)
             return 0
         if message == 0x0115:
@@ -279,6 +280,7 @@ class BubbleTranscript:
     def bubble_proc(self, hwnd, message, wparam, lparam):
         item = self.text_controls.get(hwnd)
         if message == 0x020A:
+            if self.chat.route_wheel(wparam,lparam):return 0
             self.mouse_wheel(wparam)
             return 0
         if item:return self.api.user.CallWindowProcW(item['original'], hwnd, message, wparam, lparam)
