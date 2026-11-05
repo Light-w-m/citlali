@@ -1,0 +1,11 @@
+{
+  "passed": true,
+  "frames": 296,
+  "changed_frames": 35,
+  "removed_pixels": 3983,
+  "frames_before_260_identical": true,
+  "outside_mask_rgba_identical": true,
+  "timing_unchanged": true,
+  "canonical_endpoint_exact": true,
+  "canonical_frame0_sha256": "83b16fceedcc1954214888233e99da2b3e94f243f57a81d2736dcba0bfe6aff5"
+}

@@ -1,37 +1,39 @@
 {
   "embedded_repaired_assets_match": true,
   "costume_colour_validation": "standing-ribbon-validation.json",
+  "background_cleanup_validation": "standing-blue-validation.json",
+  "shared_endpoint_rgba_sha256": "83b16fceedcc1954214888233e99da2b3e94f243f57a81d2736dcba0bfe6aff5",
   "all_cold_and_warm_loops_smooth": true,
   "samples": [
     {
       "scale": 1,
-      "rendered_fps": 60.00449341340373,
-      "p95_frame_ms": 18.146980000346957,
-      "max_frame_ms": 19.753999997192295,
+      "rendered_fps": 60.00779685920376,
+      "p95_frame_ms": 18.281369998749142,
+      "max_frame_ms": 29.351900000619935,
       "loop_boundary_gaps_ms": [
-        15.231500001391396,
-        16.28290000007837,
-        16.633300001558382,
-        16.38949999687611,
-        16.84720000048401
+        15.115000000150758,
+        16.649799999868264,
+        15.749499998491956,
+        16.00720000169531,
+        15.923700000712415
       ],
       "cache_peak_bytes": 3067680,
-      "loop_cache_peak_bytes": 8366661
+      "loop_cache_peak_bytes": 8356846
     },
     {
       "scale": 1.3,
-      "rendered_fps": 60.00284228848156,
-      "p95_frame_ms": 18.14350000131526,
-      "max_frame_ms": 22.18189999985043,
+      "rendered_fps": 59.99625807953371,
+      "p95_frame_ms": 18.596590000288415,
+      "max_frame_ms": 23.628000000826432,
       "loop_boundary_gaps_ms": [
-        15.582299998641247,
-        16.047100001742365,
-        16.151200001331745,
-        15.87899999867659,
-        16.205100000661332
+        15.865800000028685,
+        15.792500000316068,
+        17.823900001531,
+        16.289899998810142,
+        17.29900000100315
       ],
       "cache_peak_bytes": 5084992,
-      "loop_cache_peak_bytes": 8302579
+      "loop_cache_peak_bytes": 8288888
     }
   ]
 }

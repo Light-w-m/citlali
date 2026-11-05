@@ -1,0 +1,436 @@
+{
+  "source": "D:\\desktop pet\\backups\\before-standing-blue-cleanup-20261106\\assets",
+  "candidate": "D:\\desktop pet\\work\\sources\\standing-blue-release-20261106\\assets",
+  "repair_recipe_sha256": "fc86757e457a38ca7a5ee98514243d74954fbfc602575b6d7aef4c00ae6f44ef",
+  "validation": "exact zero-RGBA deletion within imported mask plus independent scope/foreground/probe guards",
+  "independent_scope_xyxy": {
+    "right_curl": [
+      500,
+      240,
+      535,
+      305
+    ],
+    "right_neck": [
+      483,
+      192,
+      494,
+      216
+    ],
+    "left_neck": [
+      398,
+      194,
+      411,
+      214
+    ],
+    "star": [
+      505,
+      240,
+      560,
+      280
+    ],
+    "star_frames_inclusive": [
+      22,
+      33
+    ],
+    "late_star": [
+      515,
+      274,
+      530,
+      298
+    ],
+    "late_star_frames_inclusive": [
+      34,
+      39
+    ]
+  },
+  "protected_boxes_xyxy": {
+    "eyes": [
+      420,
+      150,
+      476,
+      179
+    ],
+    "chest_cyan_brooch": [
+      437,
+      225,
+      460,
+      244
+    ],
+    "front_pendant": [
+      433,
+      372,
+      462,
+      415
+    ],
+    "left_hip_ornament": [
+      350,
+      350,
+      415,
+      448
+    ],
+    "right_hip_ornament": [
+      480,
+      350,
+      550,
+      448
+    ]
+  },
+  "canonical_probes_xy": {
+    "chest_cyan_brooch": [
+      447,
+      233
+    ],
+    "left_cyan_eye": [
+      434,
+      167
+    ],
+    "right_cyan_eye": [
+      463,
+      168
+    ],
+    "white_sleeve": [
+      502,
+      260
+    ],
+    "pink_hair": [
+      516,
+      260
+    ]
+  },
+  "frame_specific_probes": [
+    {
+      "animation": "standing",
+      "frames": [
+        63,
+        64,
+        65,
+        66,
+        67
+      ],
+      "purpose": "idle_white_sleeve",
+      "xy": [
+        506,
+        244
+      ]
+    },
+    {
+      "animation": "standing",
+      "frames": [
+        37
+      ],
+      "purpose": "late_pale_violet_hair_edge",
+      "xy": [
+        522,
+        292
+      ]
+    },
+    {
+      "animation": "standing",
+      "frames": [
+        34,
+        35,
+        36,
+        37,
+        38,
+        39
+      ],
+      "purpose": "late_star_skin_edge_a",
+      "xy": [
+        515,
+        296
+      ]
+    },
+    {
+      "animation": "standing",
+      "frames": [
+        34,
+        35,
+        36,
+        37,
+        38,
+        39
+      ],
+      "purpose": "late_star_skin_edge_b",
+      "xy": [
+        515,
+        297
+      ]
+    },
+    {
+      "animation": "drinking",
+      "frames": [
+        5
+      ],
+      "purpose": "drinking_nearwhite_sleeve",
+      "xy": [
+        506,
+        248
+      ]
+    }
+  ],
+  "background_probes": [
+    {
+      "animation": "standing",
+      "frame": 0,
+      "x": 510,
+      "y": 254,
+      "source_rgba": [
+        97,
+        174,
+        188,
+        255
+      ],
+      "candidate_rgba": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "animation": "standing",
+      "frame": 0,
+      "x": 525,
+      "y": 290,
+      "source_rgba": [
+        112,
+        185,
+        205,
+        255
+      ],
+      "candidate_rgba": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "animation": "standing",
+      "frame": 24,
+      "x": 508,
+      "y": 254,
+      "source_rgba": [
+        125,
+        168,
+        183,
+        255
+      ],
+      "candidate_rgba": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "animation": "standing",
+      "frame": 24,
+      "x": 526,
+      "y": 249,
+      "source_rgba": [
+        254,
+        254,
+        255,
+        255
+      ],
+      "candidate_rgba": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "animation": "standing",
+      "frame": 28,
+      "x": 509,
+      "y": 254,
+      "source_rgba": [
+        113,
+        183,
+        193,
+        255
+      ],
+      "candidate_rgba": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "animation": "standing",
+      "frame": 28,
+      "x": 529,
+      "y": 265,
+      "source_rgba": [
+        162,
+        216,
+        219,
+        16
+      ],
+      "candidate_rgba": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "animation": "standing",
+      "frame": 37,
+      "x": 522,
+      "y": 291,
+      "source_rgba": [
+        195,
+        194,
+        235,
+        239
+      ],
+      "candidate_rgba": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "animation": "standing",
+      "frame": 37,
+      "x": 521,
+      "y": 292,
+      "source_rgba": [
+        196,
+        196,
+        251,
+        255
+      ],
+      "candidate_rgba": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "animation": "standing",
+      "frame": 120,
+      "x": 488,
+      "y": 201,
+      "source_rgba": [
+        85,
+        160,
+        201,
+        251
+      ],
+      "candidate_rgba": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "animation": "reading",
+      "frame": 11,
+      "x": 487,
+      "y": 203,
+      "source_rgba": [
+        181,
+        201,
+        202,
+        190
+      ],
+      "candidate_rgba": [
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "guard_fault_injection_rejected": [
+    "nearwhite_cloth",
+    "scope_escape",
+    "protected_eye"
+  ],
+  "canonical_rgba_sha256": "83b16fceedcc1954214888233e99da2b3e94f243f57a81d2736dcba0bfe6aff5",
+  "total_frames": 1914,
+  "total_changed_frames": 201,
+  "total_removed_pixels": 50288,
+  "all_requested_animations_passed": true,
+  "full_report": "D:\\desktop pet\\work\\sources\\standing-blue-release-20261106\\validation.json",
+  "animations": {
+    "standing": {
+      "frames": 153,
+      "duration_ms": 2549,
+      "repair_recipe_sha256": "fc86757e457a38ca7a5ee98514243d74954fbfc602575b6d7aef4c00ae6f44ef",
+      "source_sha256": "18de8e2b98580dc0c149b34de4ad9d627021747c2da30f23e9f52cdc0fe0930b",
+      "candidate_sha256": "59b959a4caa9ea562bb44012d5cc94a2253f97f7cccd6a577c8078d5f84c9348",
+      "candidate_bytes": 19349284,
+      "changed_frames": 153,
+      "removed_pixels": 38191,
+      "all_retained_rgba_exact": true,
+      "all_timings_exact": true,
+      "all_six_pixel_alpha_margins_transparent": true,
+      "complete_pillow_probe": null,
+      "independent_foreground_guards_exact": true,
+      "canonical_start_and_end_exact": true
+    },
+    "reading": {
+      "frames": 816,
+      "duration_ms": 13599,
+      "repair_recipe_sha256": "b50f4d717b3872f85a5759ffc2396c1d830d0f342d5542d4d3ffdcb5e6e66659",
+      "source_sha256": "7199caba6c9b6512dfd23c2816480845eea27981c734bcd6e94323c15eea6e08",
+      "candidate_sha256": "47171708ce6a8144c67801da503b3158b23eccdfb5b4e014a442a3a7e4485656",
+      "candidate_bytes": 107147994,
+      "changed_frames": 24,
+      "removed_pixels": 5889,
+      "all_retained_rgba_exact": true,
+      "all_timings_exact": true,
+      "all_six_pixel_alpha_margins_transparent": true,
+      "complete_pillow_probe": {
+        "frame": 676,
+        "roi_xyxy": [
+          550,
+          300,
+          755,
+          470
+        ],
+        "source_alpha_gt_128_pixels": 16373,
+        "candidate_alpha_gt_128_pixels": 16373,
+        "minimum_pixels_exclusive": 6000
+      },
+      "independent_foreground_guards_exact": true,
+      "canonical_start_and_end_exact": true
+    },
+    "drinking": {
+      "frames": 945,
+      "duration_ms": 15749,
+      "repair_recipe_sha256": "b50f4d717b3872f85a5759ffc2396c1d830d0f342d5542d4d3ffdcb5e6e66659",
+      "source_sha256": "eeb7e60496e9858fcaa5bf6561f7e82164e6ca8e388f70967dc5b687ab7c8ecd",
+      "candidate_sha256": "afd4ea8122f3a11d8241f7322e079df50d119727644be10d7f3fc4c349b01c80",
+      "candidate_bytes": 107242052,
+      "changed_frames": 24,
+      "removed_pixels": 6208,
+      "all_retained_rgba_exact": true,
+      "all_timings_exact": true,
+      "all_six_pixel_alpha_margins_transparent": true,
+      "complete_pillow_probe": {
+        "frame": 833,
+        "roi_xyxy": [
+          343,
+          485,
+          525,
+          590
+        ],
+        "source_alpha_gt_128_pixels": 9942,
+        "candidate_alpha_gt_128_pixels": 9942,
+        "minimum_pixels_exclusive": 4000
+      },
+      "independent_foreground_guards_exact": true,
+      "canonical_start_and_end_exact": true
+    }
+  }
+}

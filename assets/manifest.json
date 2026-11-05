@@ -79,5 +79,79 @@
       30
     ],
     "source_capture_holds_preserved": true
+  },
+  "standing_background_cleanup": {
+    "version": 1,
+    "date": "2026-11-06",
+    "repair_script": "work/repair_standing_blue.py",
+    "bake_script": "work/bake_standing_blue.py",
+    "method": "Remove source-confirmed cyan sky and white stars in verified local standing regions; no global color key",
+    "mask_regions": {
+      "right_curl_sky": [
+        500,
+        240,
+        535,
+        305
+      ],
+      "right_neck_particle": [
+        483,
+        192,
+        494,
+        216
+      ],
+      "left_neck_particle": [
+        398,
+        194,
+        411,
+        214
+      ],
+      "shoulder_star": [
+        505,
+        240,
+        560,
+        280
+      ]
+    },
+    "shoulder_star_standing_indices": [
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33
+    ],
+    "standing_all_frames": true,
+    "reading_drinking_endpoint_frames_each_side": 12,
+    "shared_endpoint_rgba_sha256": "83b16fceedcc1954214888233e99da2b3e94f243f57a81d2736dcba0bfe6aff5",
+    "shared_endpoints_updated": true,
+    "near_white_cloth_protected_in_curl_region": true,
+    "neck_regions_contain_only_hair_and_verified_sky": true,
+    "pale_violet_hair_antialias_protected_from_star_cleanup": true,
+    "real_cyan_face_eyes_chest_jewels_and_costume_unchanged": true,
+    "magenta_hair_preserved": true,
+    "retained_pixels_not_recolored": true,
+    "frame_counts_and_duration_sequences_unchanged": true,
+    "original_character_and_pillow_framing_unchanged": true,
+    "late_star_curl_region": [
+      515,
+      274,
+      530,
+      298
+    ],
+    "late_star_standing_indices": [
+      34,
+      35,
+      36,
+      37,
+      38,
+      39
+    ],
+    "warm_skin_tones_protected_from_star_cleanup": true
   }
 }

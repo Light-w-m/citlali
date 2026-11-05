@@ -11,6 +11,10 @@ ROOT=Path(__file__).resolve().parent.parent
 exe=ROOT/'work/dist/CitlaliDesktopPet.exe'
 archive=CArchiveReader(str(exe));names={n.replace('\\','/'):n for n in archive.toc}
 pack=json.loads(archive.extract(names['assets/pet-frames.json']))
+manifest=json.loads((ROOT/'assets/manifest.json').read_text(encoding='utf-8'))
+# The compact builder promotes the source manifest to its runtime format.
+expected_manifest={**manifest,'version':7,'runtime_codec':pack['codec']}
+assert json.loads(archive.extract(names['assets/manifest.json'])) == expected_manifest
 checksums=json.loads((ROOT/'assets/source-checksums.json').read_text())['files']
 for name,expected in checksums.items():assert pack['source_files']['assets/'+name]==expected
 assert len(pack['animations']['standing']['frames'])==153
@@ -32,6 +36,8 @@ for scale in (1,1.3):
                     'loop_boundary_gaps_ms':loops,'cache_peak_bytes':raw['peak_cache_bytes'],
                     'loop_cache_peak_bytes':raw['loop_cache_peak_bytes']})
 report={'embedded_repaired_assets_match':True,'costume_colour_validation':'standing-ribbon-validation.json',
+        'background_cleanup_validation':'standing-blue-validation.json',
+        'shared_endpoint_rgba_sha256':manifest['standing_background_cleanup']['shared_endpoint_rgba_sha256'],
         'all_cold_and_warm_loops_smooth':True,'samples':samples}
 (ROOT/'work/standing-package-validation.json').write_text(json.dumps(report,indent=2)+'\n')
 print(json.dumps(report,indent=2),flush=True)
