@@ -1,0 +1,35 @@
+{
+  "embedded_repaired_drink_matches": true,
+  "complete_drink_and_queued_idle_return": true,
+  "bottom_asset_validation": "work/drinking-bottom-validation.json",
+  "samples": [
+    {
+      "scale": 1,
+      "rendered_frames": 943,
+      "rendered_fps": 59.869825457968574,
+      "visible_seconds": 15.734136400002171,
+      "p95_frame_ms": 18.697324998720433,
+      "max_frame_ms": 51.998300001287134,
+      "entry_gap_ms": 15.556999998807441,
+      "exit_gap_ms": 15.361899997515138,
+      "opening_frames_drawn": 12,
+      "outro_frames_drawn": 12,
+      "first_returned_idle_frame": 0,
+      "cache_peak_bytes": 3583072
+    },
+    {
+      "scale": 1.3,
+      "rendered_frames": 945,
+      "rendered_fps": 60.007055660106595,
+      "visible_seconds": 15.731483400002617,
+      "p95_frame_ms": 19.317950001095596,
+      "max_frame_ms": 22.560499997780425,
+      "entry_gap_ms": 18.437899998389184,
+      "exit_gap_ms": 17.33339999918826,
+      "opening_frames_drawn": 12,
+      "outro_frames_drawn": 12,
+      "first_returned_idle_frame": 0,
+      "cache_peak_bytes": 5998376
+    }
+  ]
+}

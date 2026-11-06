@@ -144,10 +144,11 @@ class DesktopPet:
         self.started = self.last_tick
         self.qa_seconds = float(sys.argv[sys.argv.index('--qa-seconds') + 1]) if '--qa-seconds' in sys.argv else 0
         self.qa_mode = '--qa-seconds' in sys.argv
+        self.qa_drinking = self.qa_mode and '--qa-drinking' in sys.argv
         self.qa_drag = '--qa-drag' in sys.argv
         self.qa_stomp = '--qa-stomp' in sys.argv
         self.qa_walk = '--qa-walk' in sys.argv
-        self.qa_report = APP_DIR/'work'/('standing-playback-qa.json' if '--qa-standing' in sys.argv else 'walk-playback-qa.json' if self.qa_walk else 'stomp-playback-qa.json' if self.qa_stomp else
+        self.qa_report = APP_DIR/'work'/('drinking-playback-qa.json' if self.qa_drinking else 'standing-playback-qa.json' if '--qa-standing' in sys.argv else 'walk-playback-qa.json' if self.qa_walk else 'stomp-playback-qa.json' if self.qa_stomp else
                                        'drag-playback-qa.json' if self.qa_drag else 'playback-qa.json')
         self.animations = {}
         self.popup = None
@@ -390,6 +391,15 @@ class DesktopPet:
             if active != self.drag_motion.active:
                 if active:self.start_drag_animation()
                 else:self.drag_motion.stop()
+        elif self.qa_drinking:
+            if now-self.started >= .5 and self.qa_target is None:
+                self.qa_target = 'drinking'
+                self.switch('drinking', False)
+            elif self.qa_target == 'drinking' and self.current == 'drinking':
+                # Queue idle through the normal clock: finish the whole
+                # drink, including its repaired outro, before returning.
+                self.qa_target = 'standing'
+                self.switch('standing', False)
         elif self.qa_mode:
             names=['standing'] if '--qa-standing' in sys.argv else ['standing','drinking','reading']
             name=names[min(len(names)-1,int((now-self.started)/max(3,self.qa_seconds/3)))]

@@ -1,0 +1,13 @@
+{
+  "executable_sha256": "8131b29f8a41e93e7a116d1b4a4889123fada7ffab209cb215463e440605c0e7",
+  "executable_bytes": 297138031,
+  "release_exe_identical": true,
+  "embedded_pack_identical_to_verified_build": true,
+  "installed_window": {
+    "pid": 30300,
+    "visible": true,
+    "layered": true,
+    "responsive": true
+  },
+  "preferences_preserved": true
+}
