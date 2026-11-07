@@ -1,0 +1,445 @@
+{
+  "source": "E:\\OBS\\video\\2026-10-14 21-04-10.mp4",
+  "asset": "D:\\desktop pet\\assets\\reading-obs.webp",
+  "immutable_source_sha256": "47171708ce6a8144c67801da503b3158b23eccdfb5b4e014a442a3a7e4485656",
+  "local_evidence_root": "work/sources/reading-bottom-audit-20261107",
+  "source_frame_offset": 126,
+  "frame_count": 816,
+  "fps": 60,
+  "method": "Original OBS decoded sequentially for front 0..179 and return650..815. RGB source pixels mapped to current840x720 canvas using existing premultiplied extraction transform; no formal assets modified.",
+  "findings": [
+    {
+      "name": "opening_sole_clip",
+      "frames": [
+        12,
+        40
+      ],
+      "scope_xyxy": [
+        345,
+        575,
+        565,
+        692
+      ],
+      "conclusion": "Both planted soles lose original golden lower contour;32..40 the moving right toe is mostly missing.41..46 original shoes remain complete."
+    },
+    {
+      "name": "return_sole_clip_and_reflection",
+      "frames": [
+        676,
+        803
+      ],
+      "scope_xyxy": [
+        345,
+        575,
+        565,
+        692
+      ],
+      "conclusion": "At676 small lower outline loss begins,677..687 suspended toes are severely clipped, and later global floor estimates cause changing sole cuts or mirrored-floor strips.675 intact; use source connected shoes before landing and independently tracked soles after landing."
+    },
+    {
+      "name": "pillow_lower_cloth",
+      "frames": [
+        653,
+        666
+      ],
+      "scope_xyxy": [
+        400,
+        575,
+        575,
+        650
+      ],
+      "conclusion": "653..655 small light-blue real cloth edge holes;656 similar small loss;657..666 global floor cuts large royal-blue hanging cloth.Original bright/royal blue is foreground, not sky."
+    },
+    {
+      "name": "sky_in_leg_gap",
+      "frames": [
+        676,
+        803
+      ],
+      "scope_xyxy": [
+        420,
+        575,
+        490,
+        650
+      ],
+      "conclusion": "Sky-colored rectangular pixels are real source background restored by old matte morphology.Confirmed central residuals at698/720/739; source-sky eroded mask may remove inside this scope while protecting actual costume edges."
+    },
+    {
+      "name": "detached_flying_pillow",
+      "frames": [
+        720,
+        739
+      ],
+      "scope_xyxy": [
+        130,
+        130,
+        285,
+        290
+      ],
+      "conclusion": "Old detached-object matte drops the complete flying pillow in20 frames.719 remains complete and740 restores it.Original local non-sky connected shape and enclosed dark blue details can be added without changing arm or body."
+    }
+  ],
+  "positive_probes": [
+    {
+      "frame": 12,
+      "xy": [
+        511,
+        661
+      ],
+      "rgb": [
+        221,
+        199,
+        193
+      ],
+      "kind": "golden_sole"
+    },
+    {
+      "frame": 12,
+      "xy": [
+        508,
+        663
+      ],
+      "rgb": [
+        157,
+        137,
+        130
+      ],
+      "kind": "dark_real_lower_outline"
+    },
+    {
+      "frame": 30,
+      "xy": [
+        509,
+        658
+      ],
+      "rgb": [
+        204,
+        175,
+        169
+      ],
+      "kind": "golden_sole"
+    },
+    {
+      "frame": 40,
+      "xy": [
+        493,
+        636
+      ],
+      "rgb": [
+        154,
+        127,
+        122
+      ],
+      "kind": "moving_toe"
+    },
+    {
+      "frame": 678,
+      "xy": [
+        494,
+        624
+      ],
+      "rgb": [
+        188,
+        165,
+        162
+      ],
+      "kind": "moving_toe"
+    },
+    {
+      "frame": 681,
+      "xy": [
+        411,
+        613
+      ],
+      "rgb": [
+        107,
+        85,
+        90
+      ],
+      "kind": "left_moving_outline"
+    },
+    {
+      "frame": 800,
+      "xy": [
+        506,
+        660
+      ],
+      "rgb": [
+        164,
+        143,
+        136
+      ],
+      "kind": "golden_sole"
+    },
+    {
+      "frame": 803,
+      "xy": [
+        508,
+        660
+      ],
+      "rgb": [
+        199,
+        176,
+        172
+      ],
+      "kind": "golden_sole"
+    },
+    {
+      "frame": 653,
+      "xy": [
+        443,
+        595
+      ],
+      "rgb": [
+        82,
+        145,
+        206
+      ],
+      "kind": "pillow_light_blue_edge"
+    },
+    {
+      "frame": 656,
+      "xy": [
+        462,
+        616
+      ],
+      "rgb": [
+        81,
+        110,
+        169
+      ],
+      "kind": "pillow_dark_blue_edge"
+    },
+    {
+      "frame": 657,
+      "xy": [
+        459,
+        627
+      ],
+      "rgb": [
+        50,
+        100,
+        166
+      ],
+      "kind": "pillow_dark_blue_tip"
+    },
+    {
+      "frame": 660,
+      "xy": [
+        500,
+        637
+      ],
+      "rgb": [
+        86,
+        132,
+        212
+      ],
+      "kind": "pillow_blue_tip"
+    },
+    {
+      "frame": 663,
+      "xy": [
+        540,
+        630
+      ],
+      "rgb": [
+        63,
+        107,
+        195
+      ],
+      "kind": "pillow_blue_tip"
+    },
+    {
+      "frame": 666,
+      "xy": [
+        523,
+        623
+      ],
+      "rgb": [
+        20,
+        58,
+        161
+      ],
+      "kind": "pillow_royal_blue_tip"
+    },
+    {
+      "frame": 720,
+      "xy": [
+        205,
+        195
+      ],
+      "rgb": [
+        218,
+        217,
+        232
+      ],
+      "kind": "flying_pillow_white"
+    },
+    {
+      "frame": 730,
+      "xy": [
+        190,
+        220
+      ],
+      "rgb": [
+        200,
+        205,
+        237
+      ],
+      "kind": "flying_pillow_white"
+    },
+    {
+      "frame": 730,
+      "xy": [
+        225,
+        220
+      ],
+      "rgb": [
+        15,
+        20,
+        54
+      ],
+      "kind": "flying_pillow_dark_blue"
+    },
+    {
+      "frame": 739,
+      "xy": [
+        170,
+        230
+      ],
+      "rgb": [
+        209,
+        207,
+        229
+      ],
+      "kind": "flying_pillow_white"
+    },
+    {
+      "frame": 739,
+      "xy": [
+        210,
+        210
+      ],
+      "rgb": [
+        14,
+        20,
+        73
+      ],
+      "kind": "flying_pillow_dark_blue"
+    },
+    {
+      "frame": 730,
+      "xy": [
+        214,
+        165
+      ],
+      "rgb": [
+        17,
+        10,
+        38
+      ],
+      "kind": "detached_dark_blue_antenna_also731_732"
+    }
+  ],
+  "background_seeds": [
+    {
+      "frames": [
+        653,
+        666
+      ],
+      "xy": [
+        [
+          450,
+          640
+        ],
+        [
+          560,
+          645
+        ]
+      ],
+      "kind": "sky_outside_lower_cloth"
+    },
+    {
+      "frames": [
+        720,
+        739
+      ],
+      "xy": [
+        [
+          135,
+          220
+        ],
+        [
+          135,
+          280
+        ],
+        [
+          280,
+          280
+        ]
+      ],
+      "kind": "sky_around_detached_pillow"
+    },
+    {
+      "frame": 698,
+      "xy": [
+        450,
+        600
+      ],
+      "rgb": [
+        49,
+        116,
+        153
+      ],
+      "old_alpha": 255,
+      "kind": "restored_sky_rectangle"
+    },
+    {
+      "frame": 720,
+      "xy": [
+        460,
+        638
+      ],
+      "rgb": [
+        36,
+        105,
+        139
+      ],
+      "old_alpha": 179,
+      "kind": "restored_sky_rectangle"
+    },
+    {
+      "frame": 739,
+      "xy": [
+        465,
+        630
+      ],
+      "rgb": [
+        36,
+        105,
+        139
+      ],
+      "old_alpha": 255,
+      "kind": "restored_sky_rectangle"
+    }
+  ],
+  "proof_images": [
+    "opening-end.png",
+    "return-onset.png",
+    "pillow-grid-660.png",
+    "gapgrid.png",
+    "fulltail-overview.png",
+    "toeedge-detail.png"
+  ],
+  "note": "Foot source geometry probes and before/first-candidate pixel observations recorded separately in foot-probes.json. Full-frame, runtime pack and EXE checks are recorded in separate validation reports.",
+  "candidate_visual_review": {
+    "status": "passed_source_visual_scope",
+    "findings": [
+      "Foot soles and suspended toes restored in original source positions.",
+      "Leg-gap sky rectangles removed while real golden/dark sole probes retained.",
+      "Lower pillow cloth653..666 preserved and sky seeds stayed transparent.",
+      "Flying pillow720..739 restored; detached dark blue antenna730..732 confirmed with exact source RGB and alpha255."
+    ],
+    "note": "All816frame byte scope/packaged runtime validation remains separate from this original-source visual audit."
+  }
+}

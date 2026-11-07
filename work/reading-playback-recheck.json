@@ -1,0 +1,55 @@
+{
+  "executable_sha256": "e21d92078d10262957e0828823a32462feeba9c6c7e6f6acb9d9d90598cfd2ce",
+  "same_executable_retested_without_modification": true,
+  "initial_attempt": {
+    "scale": 1,
+    "passed": false,
+    "rendered_fps": 45.86951125373183,
+    "p95_frame_ms": 70.79485999975077,
+    "max_frame_ms": 115.98230000026888,
+    "slow_frame_ranges_observed": [
+      [
+        24,
+        170
+      ],
+      [
+        596,
+        675
+      ]
+    ],
+    "native_cache_peak_bytes": 11417632,
+    "local_raw_evidence": "work\\sources\\reading-bottom-20261107\\first-failed-package-qa.json"
+  },
+  "subsequent_complete_runs": [
+    {
+      "scale": 1,
+      "rendered_frames": 815,
+      "rendered_fps": 59.93081642507104,
+      "visible_seconds": 13.582327899999655,
+      "p95_frame_ms": 18.886575000010453,
+      "max_frame_ms": 36.66410000005271,
+      "entry_gap_ms": 17.187200000080338,
+      "exit_gap_ms": 15.96910000034768,
+      "opening_frames_drawn": 12,
+      "outro_frames_drawn": 12,
+      "first_returned_idle_frame": 0,
+      "cache_peak_bytes": 5325640
+    },
+    {
+      "scale": 1.3,
+      "rendered_frames": 816,
+      "rendered_fps": 60.00959755951455,
+      "visible_seconds": 13.581160899999759,
+      "p95_frame_ms": 19.378319999941596,
+      "max_frame_ms": 21.42390000017258,
+      "entry_gap_ms": 17.78580000018337,
+      "exit_gap_ms": 17.83130000012534,
+      "opening_frames_drawn": 12,
+      "outro_frames_drawn": 12,
+      "first_returned_idle_frame": 0,
+      "cache_peak_bytes": 8903124
+    }
+  ],
+  "recheck_passed": true,
+  "cause": "Undetermined: the isolated slow first run was not reproduced by the same binary at either scale. No codec, cache or acceptance thresholds were changed."
+}

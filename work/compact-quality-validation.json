@@ -44,7 +44,7 @@
     }
   },
   "all_native_pixels_alpha_offsets_and_timings_identical": true,
-  "native_cache_peak_bytes": 11488480,
+  "native_cache_peak_bytes": 11650876,
   "standing_loop_cache_peak_bytes": 8305374,
-  "compact_pack_bytes": 237252994
+  "compact_pack_bytes": 237375128
 }
