@@ -76,9 +76,15 @@ try:
     assert chat.transcript.bubbles[0]['preview'],'Sent image did not appear in its bubble'
     assert chat.attachment is None and chat.text('status')==''
     chat.set_text('input','未发送的草稿')
-    chat.window_proc(chat.hwnd,0x0006,0,0)
-    pump()
-    assert not chat.hwnd and pet.bits,'Outside activation did not dismiss only the chat'
+    # A deferred dismissal now rechecks the real foreground window so an owned
+    # image preview cannot close its chat. Exercise an actual outside transfer.
+    app.user.SetForegroundWindow(chat.hwnd);pump()
+    outside=app.user.CreateWindowExW(0,'STATIC','Chat draft dismiss verification',0x10CF0000,
+        20,20,180,80,None,None,pet.instance,None)
+    try:
+        app.user.SetForegroundWindow(outside);pump(.15)
+        assert not chat.hwnd and pet.bits,'Outside activation did not dismiss only the chat'
+    finally:app.user.DestroyWindow(outside)
     chat.open();pump()
     assert chat.text('input')=='未发送的草稿' and chat.history,'Reopening lost the draft or conversation'
     # A real activation transfer to a second window also follows the same path.

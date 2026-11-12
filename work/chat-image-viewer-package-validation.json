@@ -1,0 +1,29 @@
+{
+  "executable_sha256": "28802d14854c4a6c2d6210fd3481e68f8ef84090fe315d2a0e0ead7a5e80838a",
+  "embedded_modules": [
+    {
+      "module": "citlali_pet.ui.chat_images",
+      "source_sha256": "b05307f51bfe80bddb2f1c8c52144bfa14c0ad422a9893de2a2b6c94f9e1ec3b",
+      "tested_source_code_identical": true
+    },
+    {
+      "module": "citlali_pet.ui.chat_image_viewer",
+      "source_sha256": "c6a0882c5a4ae6ee13792301f28fc4e406307282602dce4481eec0a523e63c7b",
+      "tested_source_code_identical": true
+    },
+    {
+      "module": "citlali_pet.ui.chat_transcript",
+      "source_sha256": "b259d9400011093b254936155b5ea74d23defbec567485011bce4f09a8942415",
+      "tested_source_code_identical": true
+    },
+    {
+      "module": "citlali_pet.ui.chat_window",
+      "source_sha256": "b96748e55ffab851f2fff48008204af13c2fd122910f8ea6f4bf0d36b046d941",
+      "tested_source_code_identical": true
+    }
+  ],
+  "fixture_ui_validation": "work/chat-image-viewer-validation.json",
+  "native_chat_opens_and_long_draft_scrolls": true,
+  "api_requests": 0,
+  "passed": true
+}

@@ -47,6 +47,8 @@ class BubbleTranscript:
             a.signature(a.user, name, result, *arguments)
         a.signature(a.gdi, 'GetTextExtentPoint32W', W.BOOL, W.HDC, W.LPCWSTR, C.c_int, C.POINTER(W.SIZE))
         a.signature(a.gdi, 'FillRgn', W.BOOL, W.HDC, W.HRGN, W.HBRUSH)
+        a.signature(a.user, 'SetCursor', W.HANDLE, W.HANDLE)
+        a.signature(a.user, 'ScreenToClient', W.BOOL, W.HWND, C.POINTER(W.POINT))
         self.brushes = {role: a.gdi.CreateSolidBrush(rgb(value)) for role, value in self.COLOURS.items()}
         self.callback = a.WNDPROC(self.window_proc)
         self.original = a.user.SetWindowLongPtrW(hwnd, -4, C.cast(self.callback, C.c_void_p).value)
@@ -217,6 +219,17 @@ class BubbleTranscript:
         self.wheel_remainder -= steps*120
         self.scroll_to(self.offset-steps*round(54*self.chat.dpi))
 
+    def image_at(self, x, y):
+        # Coordinates belong to the viewport, while bubble positions include
+        # the scrolled-away content. Only the actual image is clickable.
+        for item in self.visible_bubbles():
+            preview = item.get('preview')
+            if preview:
+                left, top = item['x']+item['px'], item['y']+item['py']-self.offset
+                width, height = preview[0]
+                if left <= x < left+width and top <= y < top+height:return item['image']
+        return None
+
     def paint(self, dc):
         a = self.api
         rect = W.RECT()
@@ -233,6 +246,18 @@ class BubbleTranscript:
 
     def window_proc(self, hwnd, message, wparam, lparam):
         a = self.api
+        if message == 0x0201:
+            image = self.image_at(C.c_short(lparam&0xffff).value,C.c_short(lparam>>16&0xffff).value)
+            if image:
+                self.chat.show_image(image)
+                return 0
+        if message == 0x0020 and lparam&0xffff == 1:
+            point = W.POINT()
+            a.user.GetCursorPos(C.byref(point))
+            a.user.ScreenToClient(hwnd,C.byref(point))
+            if self.image_at(point.x,point.y):
+                a.user.SetCursor(a.user.LoadCursorW(None,C.c_void_p(32649)))
+                return 1
         if message == 0x000E:return len(self.plain_text)//2-1
         if message == 0x000D:
             if not wparam or not lparam:return 0

@@ -7,6 +7,7 @@ import threading
 from . import deepseek
 from .chat_transcript import BubbleTranscript
 from .chat_images import ImageError, ImageMessage, choose_image, load_image, paint_image
+from .chat_image_viewer import ChatImageViewer
 from .pet_menu import monitor_work_area, place_beside
 
 
@@ -38,6 +39,7 @@ class ChatWindow:
         self.results = queue.SimpleQueue()
         self.image_results = queue.SimpleQueue()
         self.attachment = self.attachment_preview = None
+        self.image_viewer = None
         self.preparing_image = False
         self.modal_depth = 0
         self.draft = ''
@@ -69,6 +71,8 @@ class ChatWindow:
             ('GetClientRect', W.BOOL, (W.HWND,C.POINTER(W.RECT))),
             ('DrawTextW', C.c_int, (W.HDC,W.LPCWSTR,C.c_int,C.POINTER(W.RECT),W.UINT)),
             ('SetWindowRgn', C.c_int, (W.HWND,W.HRGN,W.BOOL)),
+            ('GetForegroundWindow', W.HWND, ()),
+            ('IsChild', W.BOOL, (W.HWND,W.HWND)),
         ):
             a.signature(a.user, name, result, *arguments)
         a.signature(a.gdi,'CreateSolidBrush',W.HBRUSH,W.DWORD)
@@ -138,8 +142,8 @@ class ChatWindow:
         self.input_callback = a.WNDPROC(self.input_proc)
         self.input_original = a.user.SetWindowLongPtrW(input_hwnd,-4,C.cast(self.input_callback,C.c_void_p).value)
         self.add_control('status','STATIC',self.status,(16,374,308,20))
-        self.add_control('attachment_preview','STATIC','',(16,372,28,28),0x0000000d,self.THUMBNAIL)
-        self.add_control('attachment_name','STATIC','',(52,378,226,20),0x0000408c)
+        self.add_control('attachment_preview','BUTTON','查看图片',(16,372,28,28),0x0001000b,self.THUMBNAIL)
+        self.add_control('attachment_name','STATIC','',(52,378,226,20),0x0000418c,self.THUMBNAIL)
         self.add_control('remove_image','BUTTON','×',(292,372,32,28),0x0001000b,self.REMOVE_IMAGE)
         self.add_control('clear','BUTTON','清空',(16,401,64,27),0x0001000b,self.CLEAR)
         self.add_control('image','BUTTON','图片',(88,401,64,27),0x0001000b,self.IMAGE)
@@ -179,6 +183,7 @@ class ChatWindow:
         self.transcript.set_records(self.records)
 
     def show_settings(self, visible):
+        if visible and self.image_viewer:self.image_viewer.close(restore=False)
         self.settings_visible = visible
         for name in ('transcript','input','status','clear','image','send'):
             self.api.user.ShowWindow(self.controls[name],0 if visible else 5)
@@ -239,6 +244,26 @@ class ChatWindow:
         finally:
             self.api.user.KillTimer(self.owner.hwnd,1)
             self.modal_depth -= 1
+
+    def show_image(self, image):
+        if not self.hwnd or image is None:return
+        if self.image_viewer:self.image_viewer.close(restore=False)
+        viewer = None
+        try:
+            viewer = ChatImageViewer(self,image)
+            self.image_viewer = viewer
+            viewer.open()
+        except Exception:
+            if viewer:
+                if viewer.hwnd:viewer.close(restore=False)
+                else:viewer.dispose()
+            self.image_viewer = None
+            self.status = '图片预览未能打开，请重试。'
+            self.refresh_busy()
+
+    def owns_window(self, hwnd):
+        return bool(hwnd) and any(root and (hwnd == root or self.api.user.IsChild(root,hwnd))
+            for root in (self.hwnd,self.image_viewer.hwnd if self.image_viewer else None))
 
     def send(self):
         if self.busy or self.preparing_image:return
@@ -318,6 +343,7 @@ class ChatWindow:
         if command == self.SEND:self.send()
         elif command == self.CLOSE:self.close()
         elif command == self.CLEAR and not self.busy:
+            if self.image_viewer:self.image_viewer.close()
             self.records.clear()
             self.history.clear()
             self.attachment = None
@@ -326,7 +352,9 @@ class ChatWindow:
             self.refresh_busy()
             self.render_transcript()
         elif command == self.IMAGE:self.pick_image()
+        elif command == self.THUMBNAIL:self.show_image(self.attachment)
         elif command == self.REMOVE_IMAGE and not self.busy:
+            if self.image_viewer and self.image_viewer.image is self.attachment:self.image_viewer.close()
             self.attachment = None
             self.refresh_attachment()
         elif command == self.SETTINGS:self.show_settings(not self.settings_visible)
@@ -394,12 +422,13 @@ class ChatWindow:
             self.api.user.SendMessageW(hwnd,0x00B6,0,-steps*lines.value)
 
     def dialog_key(self, message):
+        if self.image_viewer and self.image_viewer.dialog_key(message):return True
         if not self.hwnd or (message.hWnd != self.hwnd and message.hWnd not in self.controls.values()
                              and not self.transcript.contains(message.hWnd)):return False
         if message.message == 0x020A and self.route_wheel(message.wParam,message.lParam):return True
         if message.message == 0x0100 and message.wParam == 9:
             names = ('key','save','back','settings','close') if self.settings_visible else ('input','send','image','clear','settings','close')
-            if self.attachment and not self.settings_visible:names = names+('remove_image',)
+            if self.attachment and not self.settings_visible:names = names+('attachment_preview','remove_image')
             controls = [self.controls[name] for name in names if not (self.busy or self.preparing_image) or name not in ('input','send','clear','image','remove_image')]
             current = self.api.user.GetFocus()
             index = controls.index(current) if current in controls else -1
@@ -439,7 +468,7 @@ class ChatWindow:
             a.user.PostMessageW(hwnd,0x8047,0,0)
             return 0
         if message == 0x8047:
-            if not self.modal_depth:self.close()
+            if not self.modal_depth and not self.owns_window(a.user.GetForegroundWindow()):self.close()
             return 0
         if message == 0x0111:
             if not (wparam>>16):self.invoke(wparam&0xffff)
@@ -465,6 +494,7 @@ class ChatWindow:
 
     def close(self):
         if not self.hwnd:return
+        if self.image_viewer:self.image_viewer.close(restore=False)
         self.draft = self.text('input')
         self.api.user.DestroyWindow(self.hwnd)
         if self.transcript:self.transcript.dispose()
