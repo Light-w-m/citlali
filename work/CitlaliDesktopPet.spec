@@ -1,6 +1,7 @@
 from pathlib import Path
 import json
 import runpy
+from PyInstaller.utils.hooks import collect_data_files, copy_metadata
 root=Path(SPECPATH).parent
 stage=runpy.run_path(str(root/'work'/'build_compact_pack.py'))['build'](root)
 manifest=json.loads((stage/'manifest.json').read_text(encoding='utf-8'))
@@ -8,6 +9,11 @@ pack=json.loads((stage/manifest['playback_pack']).read_text(encoding='utf-8'))
 datas=[(str(stage/name),'assets') for name in ['manifest.json',manifest['playback_pack'],pack['data']]]
 datas += [(str(root/'assets/app.ico'),'assets')]
 datas += [(str(path),'assets/expressions') for path in (root/'assets'/'expressions').glob('*.png')]
+for package in ('ziamath', 'ziafont', 'latex2mathml'):
+    datas += collect_data_files(package)
+for distribution in ('ziamath', 'ziafont', 'resvg-py'):
+    datas += copy_metadata(distribution)
+datas += [(str(path),'licenses') for path in (root/'docs'/'latex-licenses').glob('*.txt')]
 drag=root/'assets'/'dragging'
 assert (drag/'pet-frames.json').is_file(),'Missing prepared dragging animation; extract the matching source-assets package'
 datas += [(str(drag/'source.json'),'assets/dragging')]
