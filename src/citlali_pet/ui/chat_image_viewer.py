@@ -113,9 +113,6 @@ class ChatImageViewer:
                 self.dispose()
                 if self.chat.image_viewer is self:self.chat.image_viewer = None
                 return result
-            if message == 0x0006 and not wparam&0xffff:
-                a.user.PostMessageW(self.chat.hwnd, 0x8047, 0, 0)
-                return 0
             if message == 0x000F:
                 paint = PAINTSTRUCT()
                 dc = a.user.BeginPaint(hwnd, C.byref(paint))

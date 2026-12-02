@@ -21,6 +21,7 @@ for name,result,args in (
     ('GetWindowThreadProcessId',W.DWORD,(W.HWND,C.POINTER(W.DWORD))),
     ('GetDlgItem',W.HWND,(W.HWND,C.c_int)),
     ('GetWindowRect',W.BOOL,(W.HWND,C.POINTER(W.RECT))),
+    ('GetWindowLongW',W.LONG,(W.HWND,C.c_int)),
     ('GetWindow',W.HWND,(W.HWND,W.UINT)),
     ('SendMessageTimeoutW',C.c_ssize_t,(W.HWND,W.UINT,C.c_size_t,C.c_ssize_t,W.UINT,W.UINT,C.POINTER(C.c_size_t))),
     ('PostMessageW',W.BOOL,(W.HWND,W.UINT,C.c_size_t,C.c_ssize_t)),
@@ -124,6 +125,19 @@ def verify(exe,output,baseline=False):
         report = {'native_input_lines':message(editor,0x00BA),'draft_chars':len(body),
                   'samples':samples,'all_recipients_scroll_draft_both_directions':passed,
                   'draft_and_selection_preserved':True,'api_requests':0,'recorded_baseline':baseline}
+        if not baseline:
+            assert user.GetWindowLongW(chat,-20)&0x00000008, 'Chat lost its topmost style'
+            assert user.PostMessageW(chat,0x0006,0,parent)  # WM_ACTIVATE / WA_INACTIVE
+            time.sleep(.15)
+            assert user.IsWindowVisible(chat), 'Losing activation hid the chat'
+            message(editor,0x000D,len(actual),C.cast(actual,C.c_void_p).value)
+            assert actual.value == body, 'Losing activation changed the draft'
+            assert user.PostMessageW(editor,0x0100,27,0)  # Esc in the input
+            deadline = time.monotonic()+2
+            while user.IsWindowVisible(chat) and time.monotonic() < deadline:
+                time.sleep(.05)
+            assert not user.IsWindowVisible(chat) and user.IsWindowVisible(parent)
+            report.update(floating_chat_survived_deactivation=True, escape_closed_only_chat=True)
         output.parent.mkdir(parents=True,exist_ok=True)
         output.write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
         print(json.dumps(report,indent=2),flush=True)

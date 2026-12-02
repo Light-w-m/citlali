@@ -1,4 +1,4 @@
-"""Exercise selected-image chat and dismiss behaviour in our own Win32 UI."""
+"""Exercise image chat and persistent floating-window behaviour."""
 import ctypes as C
 import json
 from pathlib import Path
@@ -22,6 +22,9 @@ draw.rectangle((270,55,410,175),fill='#f07020')
 draw.text((195,210),'PET 6248',fill='black')
 image.save(fixture)
 app.user.SetProcessDPIAware()
+app.signature(app.user,'SetActiveWindow',app.W.HWND,app.W.HWND)
+app.signature(app.user,'GetActiveWindow',app.W.HWND)
+app.signature(app.user,'IsWindowVisible',app.W.BOOL,app.W.HWND)
 pet=app.DesktopPet()
 app.user.ShowWindow(pet.hwnd,0)
 pet.qa_report=ROOT/'work/sources/chat-features-playback.json'
@@ -76,27 +79,28 @@ try:
     assert chat.transcript.bubbles[0]['preview'],'Sent image did not appear in its bubble'
     assert chat.attachment is None and chat.text('status')==''
     chat.set_text('input','未发送的草稿')
-    # A deferred dismissal now rechecks the real foreground window so an owned
-    # image preview cannot close its chat. Exercise an actual outside transfer.
-    app.user.SetForegroundWindow(chat.hwnd);pump()
-    outside=app.user.CreateWindowExW(0,'STATIC','Chat draft dismiss verification',0x10CF0000,
+    chat_handle=chat.hwnd
+    outside=app.user.CreateWindowExW(0,'STATIC','Floating chat verification',0x00CF0000,
         20,20,180,80,None,None,pet.instance,None)
+    assert outside
     try:
-        app.user.SetForegroundWindow(outside);pump(.15)
-        assert not chat.hwnd and pet.bits,'Outside activation did not dismiss only the chat'
+        # Activate only windows in this test's thread. This delivers the same
+        # WM_ACTIVATE transition without taking the user's foreground window.
+        app.user.ShowWindow(outside,4)
+        app.user.SetActiveWindow(chat_handle)
+        assert app.user.GetActiveWindow()==chat_handle
+        app.user.SetActiveWindow(outside)
+        pump(.15)
+        assert app.user.GetActiveWindow()==outside
+        assert chat.hwnd==chat_handle and app.user.IsWindowVisible(chat_handle)
+        assert chat.text('input')=='未发送的草稿' and chat.history
+        app.user.SendMessageW(chat_handle,0x0111,chat.CLOSE,chat.controls['close'])
+        assert not chat.hwnd and pet.bits,'The chat close button should close only the chat'
     finally:app.user.DestroyWindow(outside)
     chat.open();pump()
     assert chat.text('input')=='未发送的草稿' and chat.history,'Reopening lost the draft or conversation'
-    # A real activation transfer to a second window also follows the same path.
-    app.user.SetForegroundWindow(chat.hwnd);pump()
-    outside=app.user.CreateWindowExW(0,'STATIC','Chat dismiss verification',0x10CF0000,
-        20,20,180,80,None,None,pet.instance,None)
-    try:
-        app.user.SetForegroundWindow(outside);pump(.15)
-        assert not chat.hwnd,'Native activation transfer failed to dismiss chat'
-    finally:app.user.DestroyWindow(outside)
     result={'shortcut_hint_removed':True,'inside_click_keeps_chat':True,
-            'outside_activation_dismisses_chat':True,'draft_and_history_survive_dismiss':True,
+            'outside_activation_keeps_chat_visible':True,'explicit_close_preserves_draft_and_history':True,
             'owned_image_picker_does_not_dismiss':True,'selected_image_preview_and_remove':True,
             'no_upload_until_send':True,'image_only_added_capability':True,
             'image_in_sent_bubble':True,'computer_tools':False}

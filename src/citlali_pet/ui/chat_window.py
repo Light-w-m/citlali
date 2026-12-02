@@ -41,7 +41,6 @@ class ChatWindow:
         self.attachment = self.attachment_preview = None
         self.image_viewer = None
         self.preparing_image = False
-        self.modal_depth = 0
         self.draft = ''
         self.busy = False
         self.settings_visible = False
@@ -72,7 +71,6 @@ class ChatWindow:
             ('DrawTextW', C.c_int, (W.HDC,W.LPCWSTR,C.c_int,C.POINTER(W.RECT),W.UINT)),
             ('SetWindowRgn', C.c_int, (W.HWND,W.HRGN,W.BOOL)),
             ('GetForegroundWindow', W.HWND, ()),
-            ('IsChild', W.BOOL, (W.HWND,W.HWND)),
         ):
             a.signature(a.user, name, result, *arguments)
         a.signature(a.gdi,'CreateSolidBrush',W.HBRUSH,W.DWORD)
@@ -233,7 +231,6 @@ class ChatWindow:
 
     def pick_image(self):
         if self.busy or self.preparing_image:return
-        self.modal_depth += 1
         self.api.user.SetTimer(self.owner.hwnd,1,16,None)
         try:
             path = choose_image(self.hwnd)
@@ -243,7 +240,6 @@ class ChatWindow:
             self.refresh_busy()
         finally:
             self.api.user.KillTimer(self.owner.hwnd,1)
-            self.modal_depth -= 1
 
     def show_image(self, image):
         if not self.hwnd or image is None:return
@@ -260,10 +256,6 @@ class ChatWindow:
             self.image_viewer = None
             self.status = '图片预览未能打开，请重试。'
             self.refresh_busy()
-
-    def owns_window(self, hwnd):
-        return bool(hwnd) and any(root and (hwnd == root or self.api.user.IsChild(root,hwnd))
-            for root in (self.hwnd,self.image_viewer.hwnd if self.image_viewer else None))
 
     def send(self):
         if self.busy or self.preparing_image:return
@@ -336,7 +328,8 @@ class ChatWindow:
             self.owner.show_chat_expression(deepseek.message_text(question),answer)
         if self.hwnd and not self.settings_visible and not self.owner.qa_mode:
             # Do not steal focus if the user has returned to another application.
-            if self.api.user.GetFocus() in self.controls.values():
+            if (self.api.user.GetForegroundWindow() == self.hwnd
+                    and self.api.user.GetFocus() in self.controls.values()):
                 self.api.user.SetFocus(self.controls['input'])
 
     def invoke(self, command):
@@ -462,13 +455,6 @@ class ChatWindow:
         a = self.api
         if message == 0x020A:
             self.route_wheel(wparam,lparam)
-            return 0
-        if message == 0x0006 and (wparam&0xffff) == 0 and not self.modal_depth:
-            # Defer destruction until Windows finishes transferring activation.
-            a.user.PostMessageW(hwnd,0x8047,0,0)
-            return 0
-        if message == 0x8047:
-            if not self.modal_depth and not self.owns_window(a.user.GetForegroundWindow()):self.close()
             return 0
         if message == 0x0111:
             if not (wparam>>16):self.invoke(wparam&0xffff)

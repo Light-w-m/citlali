@@ -25,6 +25,8 @@ app.user.SetProcessDPIAware()
 for name, result, arguments in (
     ('ClientToScreen',app.W.BOOL,(app.W.HWND,C.POINTER(app.W.POINT))),
     ('IsWindow',app.W.BOOL,(app.W.HWND,)),
+    ('SetActiveWindow',app.W.HWND,(app.W.HWND,)),
+    ('GetActiveWindow',app.W.HWND,()),
     ('GetGuiResources',app.W.DWORD,(app.W.HANDLE,app.W.DWORD)),
 ):
     app.signature(app.user,name,result,*arguments)
@@ -68,14 +70,11 @@ def packed(x,y):
 
 
 def activate(hwnd):
-    app.user.ShowWindow(hwnd,5)
-    deadline = time.monotonic()+1
-    while True:
-        app.user.SetForegroundWindow(hwnd)
-        app.user.SetFocus(hwnd)
-        pump()
-        if app.user.GetForegroundWindow() == hwnd or time.monotonic()>=deadline:break
-    assert app.user.GetForegroundWindow() == hwnd,'QA window activation was refused'
+    app.user.ShowWindow(hwnd,4)
+    app.user.SetActiveWindow(hwnd)
+    app.user.SetFocus(hwnd)
+    pump()
+    assert app.user.GetActiveWindow() == hwnd,'QA window activation was refused'
 
 
 def key(hwnd,value):
@@ -105,7 +104,7 @@ def viewer_for(chat,image):
     assert viewer.image is image and viewer.image.data is image.data
     assert image.name in title(viewer.hwnd)
     assert f'{image.width} × {image.height}' in title(viewer.hwnd)
-    assert app.user.GetForegroundWindow() == viewer.hwnd
+    assert app.user.GetActiveWindow() == viewer.hwnd
     assert chat.hwnd and pet.bits
     return viewer
 
@@ -251,7 +250,7 @@ try:
         result.update(long_history_old_image_opens=True,partially_clipped_image_hit_test=True,
                       preview_preserves_draft_and_scroll=True,text_and_bubble_margin_inert=True)
 
-        # A native outside activation closes both windows but keeps conversation data.
+        # Clicking away must leave the chat and its occupied viewer open.
         view.scroll_to(old_image['y']+old_image['py']+35)
         viewer = click_image(chat,old_image,partially_clipped=True)
         viewer_handle,chat_handle = viewer.hwnd,chat.hwnd
@@ -260,13 +259,16 @@ try:
             20,20,210,90,None,None,pet.instance,None)
         assert outside
         activate(outside)
-        assert not chat.hwnd and not chat.image_viewer
+        assert app.user.GetActiveWindow() == outside
+        assert chat.hwnd == chat_handle and chat.image_viewer is viewer
+        assert chat.text('input') == draft and chat.records == records and chat.history == history
+        chat.close()
         assert not app.user.IsWindow(viewer_handle) and not app.user.IsWindow(chat_handle)
         assert pet.bits and app.user.IsWindow(pet.hwnd)
         chat.open()
         activate(chat.hwnd)
         assert chat.text('input') == draft and chat.records == records and chat.history == history
-        result.update(outside_activation_closes_both=True,pet_survives_outside_dismiss=True,
+        result.update(outside_activation_keeps_both_open=True,explicit_close_closes_both=True,
                       reopen_preserves_draft_and_conversation=True)
 
         # Clear also removes an open viewer and its decoded preview resources.

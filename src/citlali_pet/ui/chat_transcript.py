@@ -328,13 +328,11 @@ class BubbleTranscript:
         menu = a.user.CreatePopupMenu()
         if not menu:
             return
-        self.chat.modal_depth += 1
         try:
             a.user.AppendMenuW(menu,0,1,'复制原文')
             if a.user.TrackPopupMenuEx(menu,0x182,point.x,point.y,self.hwnd,None) == 1:
                 copy_text(a,self.hwnd,item['text'])
         finally:
-            self.chat.modal_depth -= 1
             a.user.DestroyMenu(menu)
 
     def paint(self, dc):

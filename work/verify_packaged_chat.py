@@ -198,10 +198,13 @@ try:
     user.GetWindowRect(stickers[0],C.byref(sticker_rect))
     assert (sticker_rect.right<=panel_rect.left or sticker_rect.left>=panel_rect.right
             or sticker_rect.bottom<=panel_rect.top or sticker_rect.top>=panel_rect.bottom)
-    user.PostMessageW(chat,0x0006,0,parent)
+    assert user.PostMessageW(chat,0x0006,0,parent)
+    time.sleep(.15)
+    assert user.IsWindowVisible(chat),'Outside activation hid the floating chat'
+    assert user.PostMessageW(chat,0x0111,704,0)
     deadline=time.monotonic()+3
     while user.IsWindow(chat) and time.monotonic()<deadline:time.sleep(.05)
-    assert not user.IsWindow(chat) and user.IsWindow(parent),'Outside activation failed to dismiss only chat'
+    assert not user.IsWindow(chat) and user.IsWindow(parent),'Explicit close failed to close only the chat'
     result={'frozen_native_chat_opened':True,'real_api_reply':'2',
             'key_decryption_and_windows_https_in_exe':True,'tools':[],
             'local_agent_server_required':False,'sender_names_in_transcript':False,
@@ -209,7 +212,7 @@ try:
             'real_native_image_picker':True,'image_preview_in_exe':True,
             'successful_reply_expression_in_exe':True,'expression_click_through_no_activate':True,
             'expression_avoids_chat_panel':True,
-            'real_vision_reply':vision,'outside_activation_dismisses_only_chat':True}
+            'real_vision_reply':vision,'outside_activation_keeps_chat_visible':True,'explicit_close_works':True}
     (ROOT/'work/chat-package-validation.json').write_text(json.dumps(result,indent=2)+'\n')
     print(json.dumps(result,indent=2))
 finally:
