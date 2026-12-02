@@ -3,7 +3,7 @@ import ctypes as C
 from bisect import bisect_left, bisect_right
 from ctypes import wintypes as W
 from .chat_images import paint_image
-from .chat_latex import MathSpan, layout_reply, split_math
+from .chat_reply import ReplyLayouter, parse_reply
 
 
 class SCROLLINFO(C.Structure):
@@ -96,6 +96,15 @@ class BubbleTranscript:
         a.signature(a.user, 'SetCursor', W.HANDLE, W.HANDLE)
         a.signature(a.user, 'ScreenToClient', W.BOOL, W.HWND, C.POINTER(W.POINT))
         self.brushes = {role: a.gdi.CreateSolidBrush(rgb(value)) for role, value in self.COLOURS.items()}
+        self.reply_brushes = {}
+        self.fonts = {'body': chat.font, 'heading': chat.bold_font, 'link': chat.font}
+        for style, face, pixels, weight, italic in (
+            ('strong', 'Microsoft YaHei UI', 13, 700, 0),
+            ('emphasis', 'Microsoft YaHei UI', 13, 400, 1),
+            ('code', 'Consolas', 13, 400, 0),
+        ):
+            self.fonts[style] = a.gdi.CreateFontW(-max(1,round(pixels*chat.dpi)),0,0,0,
+                weight,italic,0,0,1,0,0,5,0,face)
         self.callback = a.WNDPROC(self.window_proc)
         self.original = a.user.SetWindowLongPtrW(hwnd, -4, C.cast(self.callback, C.c_void_p).value)
         self.bubble_callback = a.WNDPROC(self.bubble_proc)
@@ -135,9 +144,8 @@ class BubbleTranscript:
             image = record[2] if len(record)>2 else None
             role = role if role in self.COLOURS else 'notice'
             text = text.replace('\r\n', '\n').replace('\r', '\n').replace('\n', '\r\n')
-            spans = tuple(split_math(text)) if role == 'assistant' else ()
             self.bubbles.append({'hwnd':None,'role':role,'text':text,'image':image,
-                                 'math_spans':spans if any(isinstance(span, MathSpan) for span in spans) else (),
+                                 'reply':parse_reply(text) if role == 'assistant' else None,
                                  'record':record,'measurements':{}})
         for item in previous[len(messages):]:self.destroy_text(item)
         if self.copy_item is not None and not any(item is self.copy_item for item in self.bubbles):
@@ -154,12 +162,17 @@ class BubbleTranscript:
         size = W.SIZE()
         a.gdi.GetTextExtentPoint32W(dc, '国Ag', 3, C.byref(size))
         line_height = size.cy
-        metrics = TEXTMETRIC()
-        a.gdi.GetTextMetricsW(dc, C.byref(metrics))
+        metrics = {}
+        for style, font in self.fonts.items():
+            a.gdi.SelectObject(dc,font)
+            metric = TEXTMETRIC()
+            a.gdi.GetTextMetricsW(dc,C.byref(metric))
+            metrics[style] = (metric.ascent, metric.descent)
 
-        def text_width(text):
+        def text_width(text, style='body'):
             if not text:
                 return 0
+            a.gdi.SelectObject(dc,self.fonts[style])
             units = len(text.encode('utf-16-le', errors='surrogatepass'))//2
             a.gdi.GetTextExtentPoint32W(dc, text, units, C.byref(size))
             return size.cx
@@ -167,17 +180,18 @@ class BubbleTranscript:
         y = margin
         try:
             for item in self.bubbles:
-                measured = item['measurements'].get(max_width)
+                measured = item['measurements'].get(width)
                 if measured is None:
                     rich = None
-                    if item['math_spans']:
-                        rich = layout_reply(item['math_spans'], max(1,max_width-2*px), max(1,round(14*dpi)),
-                                            metrics.ascent, metrics.descent, text_width)
+                    if item['reply']:
+                        rich = ReplyLayouter(dpi,metrics,text_width).layout(
+                            item['reply'], max(1,width-2*(margin+px)))
                     if rich:
-                        item['natural'] = rich.width
-                    elif 'natural' not in item:
-                        item['natural'] = max(map(text_width, item['text'].splitlines() or ['']))
-                    bubble_width = min(max_width,max(round(40*dpi),item['natural']+2*px))
+                        bubble_width = max(round(40*dpi),rich.width+2*px)
+                    else:
+                        if 'natural' not in item:
+                            item['natural'] = max(map(text_width, item['text'].splitlines() or ['']))
+                        bubble_width = min(max_width,max(round(40*dpi),item['natural']+2*px))
                     preview = item['image'].preview((max(1,max_width-2*px),round(122*dpi))) if item.get('image') else None
                     if preview:bubble_width = max(bubble_width,preview[0][0]+2*px)
                     image_space = preview[0][1]+(round(8*dpi) if item['text'] else 0) if preview else 0
@@ -191,7 +205,7 @@ class BubbleTranscript:
                         lines = max(1,a.user.SendMessageW(self.measurer,0x00BA,0,0))
                         text_height = lines*line_height+2 if item['text'] else 0
                     measured = (bubble_width,preview,image_space,lines,text_height,rich)
-                    item['measurements'][max_width] = measured
+                    item['measurements'][width] = measured
                 bubble_width,preview,image_space,lines,text_height,rich = measured
                 x = width-margin-bubble_width if item['role'] == 'user' else margin
                 if item['role'] == 'notice':x = (width-bubble_width)//2
@@ -338,12 +352,25 @@ class BubbleTranscript:
             if item.get('preview'):paint_image(a,dc,item['preview'],item['x']+item['px'],top+item['py'])
             if rich := item.get('rich_layout'):
                 left, content_top = item['x']+item['px'], top+item['py']+item['image_space']
+                for x,y,width,height,colour in rich.boxes:
+                    y += content_top
+                    if y+height <= 0 or y >= rect.bottom:
+                        continue
+                    if colour not in self.reply_brushes:
+                        self.reply_brushes[colour] = a.gdi.CreateSolidBrush(rgb(colour))
+                    box = W.RECT(left+x,y,left+x+width,y+height)
+                    a.user.FillRect(dc,C.byref(box),self.reply_brushes[colour])
                 font = a.gdi.SelectObject(dc,self.chat.font)
                 alignment = a.gdi.SetTextAlign(dc,24)  # TA_BASELINE
                 a.gdi.SetBkMode(dc,1)
-                a.gdi.SetTextColor(dc,rgb('#594451'))
-                for x,y,word in rich.text:
+                style_in_dc = None
+                for x,y,word,style in rich.text:
                     if -round(40*self.chat.dpi) <= content_top+y <= rect.bottom+round(40*self.chat.dpi):
+                        if style != style_in_dc:
+                            style_in_dc = style
+                            a.gdi.SelectObject(dc,self.fonts[style])
+                            a.gdi.SetTextColor(dc,rgb({'code':'#783e5e','link':'#7d5173',
+                                                     'heading':'#423144'}.get(style,'#594451')))
                         units = len(word.encode('utf-16-le', errors='surrogatepass'))//2
                         a.gdi.TextOutW(dc,left+x,content_top+y,word,units)
                 for x,y,formula in rich.formulas:
@@ -367,7 +394,7 @@ class BubbleTranscript:
         if message == 0x007b:
             if lparam == -1:
                 item = self.copy_item
-                point = W.POINT()
+                point = a.POINT()
                 a.user.GetCursorPos(C.byref(point))
             else:
                 point = W.POINT(C.c_short(lparam&0xffff).value,C.c_short(lparam>>16&0xffff).value)
@@ -381,8 +408,9 @@ class BubbleTranscript:
             copy_text(a,hwnd,self.copy_item['text'])
             return 0
         if message == 0x0020 and lparam&0xffff == 1:
-            point = W.POINT()
-            a.user.GetCursorPos(C.byref(point))
+            cursor = a.POINT()
+            a.user.GetCursorPos(C.byref(cursor))
+            point = W.POINT(cursor.x,cursor.y)
             a.user.ScreenToClient(hwnd,C.byref(point))
             if self.image_at(point.x,point.y):
                 a.user.SetCursor(a.user.LoadCursorW(None,C.c_void_p(32649)))
@@ -451,3 +479,8 @@ class BubbleTranscript:
         self.measurer = None
         for brush in self.brushes.values():self.api.gdi.DeleteObject(brush)
         self.brushes.clear()
+        for brush in self.reply_brushes.values():self.api.gdi.DeleteObject(brush)
+        self.reply_brushes.clear()
+        for style in ('strong','emphasis','code'):
+            if self.fonts[style]:self.api.gdi.DeleteObject(self.fonts[style])
+        self.fonts.clear()

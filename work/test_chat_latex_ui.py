@@ -121,7 +121,8 @@ def verify_scale(pet, dpi):
         user, mixed, wide, code, invalid, plain = view.bubbles[:6]
         assert mixed['rich_layout'] is not None and len(mixed['rich_layout'].formulas) == 3
         assert wide['rich_layout'] is not None and len(wide['rich_layout'].formulas) == 1
-        for item in (user, code, invalid, plain):
+        assert code['rich_layout'] is not None and not code['rich_layout'].formulas
+        for item in (user, invalid, plain):
             assert not item.get('rich_layout'), item['text']
             view.scroll_to(item['y'])
             assert item['hwnd'] and item['hwnd'] in view.text_controls

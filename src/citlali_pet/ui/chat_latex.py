@@ -18,7 +18,6 @@ _UNSUPPORTED = re.compile(
     r'\\(?:newcommand|renewcommand|newenvironment|def|gdef|edef|xdef|'
     r'let|DeclareMathOperator|input|include|includegraphics|href|url|'
     r'html[A-Za-z]*|style|class|write|openout|read|special)\b')
-_WORDS = re.compile(r'[\t ]+|[!-~]+|.', re.DOTALL)
 _PRICE_PROSE = re.compile(r'^\d[\d.,]*[\t ]+[^\W\d_]{2}', re.UNICODE)
 _COLOUR = '#594451'
 
@@ -103,7 +102,7 @@ class Formula:
 
 
 @lru_cache(maxsize=48)
-def render_formula(latex, display, font_px, max_width):
+def render_formula(latex, display, font_px, max_width, background='#ffffff'):
     # Bound the work done for each service reply and avoid expanding macros
     # supplied by the model. The rasterizer receives generated paths only.
     if len(latex) > 1500 or latex.count('{') > 130 or _UNSUPPORTED.search(latex):
@@ -131,98 +130,13 @@ def render_formula(latex, display, font_px, max_width):
         svg.set('width', str(size[0]))
         svg.set('height', str(size[1]))
         data = svg_to_bytes(svg_string=ET.tostring(svg, encoding='unicode'),
-                            background='white', skip_system_fonts=True)
+                            background=background, skip_system_fonts=True)
         with Image.open(BytesIO(data)) as image:
             pixels = image.convert('RGB')
-            if pixels.getextrema() == ((255, 255),)*3:
+            if pixels.getextrema() == tuple((value, value) for value in bytes.fromhex(background[1:])):
                 return None
             ascent = min(pixels.height, max(0, round(-y*pixels.height/height)))
             return Formula((pixels.size, pixels.tobytes('raw', 'BGRX')), ascent)
     except Exception:
         # Unsupported or incomplete math remains readable as the original.
         return None
-
-
-@dataclass(frozen=True)
-class ReplyLayout:
-    width: int
-    height: int
-    text: tuple
-    formulas: tuple  # (x, y, Formula), relative to the bubble's content.
-
-
-def layout_reply(spans, width, font_px, ascent, descent, measure):
-    """Wrap prose and keep each inline formula together on its text baseline."""
-    text, formulas = [], []
-    row = []
-    x = y = used = attempts = 0
-    pending_space = ''
-
-    def finish_row(force=False):
-        nonlocal x, y, used, pending_space
-        if row:
-            above = max([ascent]+[value.ascent for _, value in row if isinstance(value, Formula)])
-            below = max([descent]+[value.height-value.ascent for _, value in row if isinstance(value, Formula)])
-            for left, value in row:
-                if isinstance(value, Formula):
-                    formulas.append((left, y+above-value.ascent, value))
-                else:
-                    text.append((left, y+above, value))
-            y += above+below
-            used = max(used, x)
-        elif force:
-            y += ascent+descent
-        row.clear()
-        x = 0
-        pending_space = ''
-
-    def add(value, pixels):
-        nonlocal x, pending_space
-        space = measure(pending_space) if x else 0
-        if x and x+space+pixels > width:
-            finish_row()
-            space = 0
-        x += space
-        pending_space = ''
-        row.append((x, value))
-        x += pixels
-
-    after_display = False
-    for span in spans:
-        if isinstance(span, MathSpan):
-            math_tile = (render_formula(span.latex, span.display, font_px, width)
-                         if attempts < 32 else None)
-            attempts += 1
-            if math_tile:
-                if span.display:
-                    finish_row()
-                    inset = max(2, font_px//4)
-                    formulas.append((0, y+inset, math_tile))
-                    y += math_tile.height+2*inset
-                    used = max(used, math_tile.width)
-                    after_display = True
-                else:
-                    add(math_tile, math_tile.width)
-                    after_display = False
-                continue
-            span = span.source
-        content = span.replace('\r\n', '\n').replace('\r', '\n')
-        if after_display:
-            content = re.sub(r'^[ \t]*\n', '', content, count=1)
-            after_display = False
-        for word in _WORDS.findall(content):
-            if word == '\n':
-                finish_row(force=True)
-            elif word.isspace():
-                pending_space += word.expandtabs(4)
-            else:
-                pixels = measure(word)
-                if len(word) > 1 and pixels > width:
-                    for char in word:
-                        add(char, measure(char))
-                else:
-                    add(word, pixels)
-    finish_row()
-    if not formulas:
-        return None
-    return ReplyLayout(used, y, tuple(text), tuple(formulas))

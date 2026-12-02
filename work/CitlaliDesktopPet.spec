@@ -11,7 +11,7 @@ datas += [(str(root/'assets/app.ico'),'assets')]
 datas += [(str(path),'assets/expressions') for path in (root/'assets'/'expressions').glob('*.png')]
 for package in ('ziamath', 'ziafont', 'latex2mathml'):
     datas += collect_data_files(package)
-for distribution in ('ziamath', 'ziafont', 'resvg-py'):
+for distribution in ('ziamath', 'ziafont', 'resvg-py', 'markdown-it-py', 'mdurl'):
     datas += copy_metadata(distribution)
 datas += [(str(path),'licenses') for path in (root/'docs'/'latex-licenses').glob('*.txt')]
 drag=root/'assets'/'dragging'
