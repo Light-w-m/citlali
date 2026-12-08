@@ -17,11 +17,27 @@ parser.add_argument('--exe',type=Path,default=ROOT/'work/dist/CitlaliDesktopPet.
 args=parser.parse_args()
 exe=args.exe.resolve()
 icon=(ROOT/'assets/app.ico').read_bytes()
-image=Image.open(ROOT/'assets/app-icon-source.jpg').convert('RGBA')
+source=ROOT/'assets/app-icon-source.jpg'
+metadata=json.loads((ROOT/'assets/app-icon.json').read_text(encoding='utf-8'))
+assert metadata['source_sha256'] == hashlib.sha256(source.read_bytes()).hexdigest()
+assert metadata['sha256'] == hashlib.sha256(icon).hexdigest()
+image=Image.open(source).convert('RGB')
 decoded=Image.open(io.BytesIO(icon))
 assert set(decoded.ico.sizes()) == {(n,n) for n in (16,24,32,48,64,128,256)}
 for size in decoded.ico.sizes():
-    assert decoded.ico.getimage(size).convert('RGBA').tobytes() == image.resize(size,Image.Resampling.LANCZOS).tobytes()
+    frame=decoded.ico.getimage(size).convert('RGBA')
+    assert frame.convert('RGB').tobytes() == image.resize(size,Image.Resampling.LANCZOS).tobytes()
+    edge=size[0]
+    alpha=frame.getchannel('A')
+    corners=[(x,y) for x in (0,edge-1) for y in (0,edge-1)]
+    assert all(alpha.getpixel(point)==0 for point in corners), size
+    sides=[(0,edge//2),(edge-1,edge//2),(edge//2,0),(edge//2,edge-1)]
+    assert all(alpha.getpixel(point)==255 for point in sides), size
+    histogram=alpha.histogram()
+    assert sum(histogram[1:255])>0, size
+    coverage=sum(value*count for value,count in enumerate(histogram))/(255*edge**2)
+    assert .94 < coverage < .98, (size,coverage)
+assert Image.open(ROOT/'work/app-icon-preview.png').convert('RGBA').tobytes() == decoded.ico.getimage((256,256)).tobytes()
 archive=CArchiveReader(str(exe))
 names={name.replace('\\','/'):name for name in archive.toc}
 assert archive.extract(names['assets/app.ico']) == icon
@@ -50,7 +66,8 @@ try:
         assert resource(3,actual[-1]) == icon[expected[-1]:expected[-1]+expected[-2]]
         sizes.append(expected[0] or 256)
 finally:kernel.FreeLibrary(module)
-report={'source_image_preserved':True,'all_resolutions_match_source':True,
+report={'source_image_preserved':True,'all_resolutions_preserve_source_rgb':True,
+    'transparent_rounded_corners_at_all_resolutions':True,
     'embedded_runtime_ico_matches':True,'windows_exe_resources_match':True,'sizes':sizes,
     'icon_sha256':hashlib.sha256(icon).hexdigest()}
 (ROOT/'work/app-icon-validation.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')

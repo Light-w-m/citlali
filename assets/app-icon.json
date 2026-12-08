@@ -1,7 +1,8 @@
 {
   "source": "app-icon-source.jpg",
   "source_sha256": "678c2eba58843261cb53e1b4aa66d1b95487987343ecf56dd68e2876a5b15293",
-  "conversion": "original complete square image; Lanczos resizing; ICO format conversion only",
+  "conversion": "Lanczos resizing with antialiased transparent corners",
+  "corner_radius_ratio": 0.22,
   "icon": "app.ico",
   "sizes": [
     16,
@@ -12,5 +13,5 @@
     128,
     256
   ],
-  "sha256": "e4da9d20fc6aeb92b738778c42d39198e2f7b27503807743ee472dd35d054a21"
+  "sha256": "3f6e64f7ee44ac081c78a384bf7de7e537f2108cbbb31dfe3770376014ef43bb"
 }

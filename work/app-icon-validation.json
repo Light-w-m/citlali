@@ -1,6 +1,7 @@
 {
   "source_image_preserved": true,
-  "all_resolutions_match_source": true,
+  "all_resolutions_preserve_source_rgb": true,
+  "transparent_rounded_corners_at_all_resolutions": true,
   "embedded_runtime_ico_matches": true,
   "windows_exe_resources_match": true,
   "sizes": [
@@ -12,5 +13,5 @@
     128,
     256
   ],
-  "icon_sha256": "e4da9d20fc6aeb92b738778c42d39198e2f7b27503807743ee472dd35d054a21"
+  "icon_sha256": "3f6e64f7ee44ac081c78a384bf7de7e537f2108cbbb31dfe3770376014ef43bb"
 }
