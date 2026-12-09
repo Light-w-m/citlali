@@ -1,11 +1,11 @@
 <h1 align="center">茜特菈莉桌宠</h1>
 
-<p align="center">在 Windows 桌面陪你读书、喝饮料，也能用 DeepSeek 聊天和识图。</p>
+<p align="center">在桌面陪你读书、喝饮料，也能用 DeepSeek 聊天和识图。</p>
 
 <p align="center">
-  <strong><a href="https://github.com/Light-w-m/citlali/releases/latest">下载 Windows 版</a></strong><br>
-  Windows x64 · 下载 <code>CitlaliDesktopPet.exe</code> 后双击运行
+  <strong><a href="https://github.com/Light-w-m/citlali/releases/latest">下载 Windows 版</a></strong><br> 下载 <code>CitlaliDesktopPet.exe</code> 后双击运行
 </p>
+
 
 <p align="center">
   <img src="docs/images/cover.jpg" alt="茜特菈莉回头的角色插画" width="680">
