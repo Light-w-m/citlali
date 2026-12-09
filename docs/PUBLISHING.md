@@ -7,7 +7,7 @@ GitHub 普通 Git 仓库阻止超过 100 MiB 的单文件；Release 每个附件
 ## 这次发布
 
 1. 在项目目录运行 `python work/check_publish_repo.py`，确认 `ready` 为 `true`。
-2. 确认 GitHub 上的 `Light-w-m/desktop-pet` 仓库已经创建，并且当前 Git 账号有写入权限。可用 `git remote -v` 检查地址。
+2. 确认当前 Git 账号对 GitHub 上的 `Light-w-m/citlali` 仓库有写入权限。可用 `git remote -v` 检查远程地址。
 3. 自行执行 `git push -u origin main`。也可在 GitHub Desktop 中推送当前仓库。
 4. 在 GitHub 仓库的 **Releases → Draft a new release** 中，自行选择版本标签和标题。
 5. 从本机 `release` 目录选择以下三个附件：
@@ -32,7 +32,9 @@ python work/validate_stream.py
 python -m PyInstaller --noconfirm --distpath work/dist --workpath work/pyinstaller-build work/CitlaliDesktopPet.spec
 ```
 
-构建结果位于 `work/dist/CitlaliDesktopPet.exe`。按 README 完成动画、菜单与实际启动验证后，可重新生成发布附件：
+构建结果位于 `work/dist/CitlaliDesktopPet.exe`。发布前运行 `python work/test_playback.py` 和 `python work/test_pink_menu.py` 检查动作切换及菜单交互，再用 `work/dist/CitlaliDesktopPet.exe --qa-seconds 45` 检查打包后的程序能正常启动和播放动画。
+
+验证通过后可重新生成发布附件。
 
 ```powershell
 python work/prepare_release.py --exe work/dist/CitlaliDesktopPet.exe
