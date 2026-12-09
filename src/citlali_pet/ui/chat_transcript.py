@@ -29,7 +29,7 @@ def rgb(value):
 
 
 def copy_text(api, hwnd, text):
-    """Transfer the original reply, including its math delimiters."""
+    """Copy Unicode text to the Windows clipboard."""
     for library, name, result, args in (
         (api.kernel, 'GlobalAlloc', W.HGLOBAL, (W.UINT, C.c_size_t)),
         (api.kernel, 'GlobalLock', C.c_void_p, (W.HGLOBAL,)),
@@ -64,6 +64,7 @@ def copy_text(api, hwnd, text):
 
 class BubbleTranscript:
     COLOURS = {'user': '#f3dbe8', 'assistant': '#ffffff', 'notice': '#eee8ed'}
+    SELECT_SCROLL_TIMER = 1
 
     def __init__(self, chat, hwnd):
         self.chat, self.api, self.hwnd = chat, chat.api, hwnd
@@ -71,6 +72,8 @@ class BubbleTranscript:
         self.starts = []
         self.text_controls = {}
         self.copy_item = None
+        self.selection = (0, 0)
+        self.selecting = False
         self.plain_text = b'\0\0'
         self.bar_visible = True
         self.geometry_ready = False
@@ -86,16 +89,21 @@ class BubbleTranscript:
             ('SetScrollInfo', C.c_int, (W.HWND, C.c_int, C.POINTER(SCROLLINFO), W.BOOL)),
             ('GetScrollInfo', W.BOOL, (W.HWND, C.c_int, C.POINTER(SCROLLINFO))),
             ('RedrawWindow', W.BOOL, (W.HWND, C.POINTER(W.RECT), W.HRGN, W.UINT)),
+            ('FrameRect', C.c_int, (W.HDC, C.POINTER(W.RECT), W.HBRUSH)),
         ):
             a.signature(a.user, name, result, *arguments)
         a.signature(a.gdi, 'GetTextExtentPoint32W', W.BOOL, W.HDC, W.LPCWSTR, C.c_int, C.POINTER(W.SIZE))
+        a.signature(a.gdi, 'GetTextExtentExPointW', W.BOOL, W.HDC, W.LPCWSTR, C.c_int,
+                    C.c_int, C.POINTER(C.c_int), C.POINTER(C.c_int), C.POINTER(W.SIZE))
         a.signature(a.gdi, 'GetTextMetricsW', W.BOOL, W.HDC, C.POINTER(TEXTMETRIC))
         a.signature(a.gdi, 'SetTextAlign', W.UINT, W.HDC, W.UINT)
         a.signature(a.gdi, 'TextOutW', W.BOOL, W.HDC, C.c_int, C.c_int, W.LPCWSTR, C.c_int)
         a.signature(a.gdi, 'FillRgn', W.BOOL, W.HDC, W.HRGN, W.HBRUSH)
         a.signature(a.user, 'SetCursor', W.HANDLE, W.HANDLE)
         a.signature(a.user, 'ScreenToClient', W.BOOL, W.HWND, C.POINTER(W.POINT))
+        a.signature(a.user, 'GetCapture', W.HWND)
         self.brushes = {role: a.gdi.CreateSolidBrush(rgb(value)) for role, value in self.COLOURS.items()}
+        self.selection_brush = a.gdi.CreateSolidBrush(rgb('#bddcff'))
         self.reply_brushes = {}
         self.fonts = {'body': chat.font, 'heading': chat.bold_font, 'link': chat.font}
         for style, face, pixels, weight, italic in (
@@ -149,7 +157,9 @@ class BubbleTranscript:
                                  'record':record,'measurements':{}})
         for item in previous[len(messages):]:self.destroy_text(item)
         if self.copy_item is not None and not any(item is self.copy_item for item in self.bubbles):
+            self.finish_selection()
             self.copy_item = None
+            self.selection = (0, 0)
         self.layout(bottom or messages[-1][0] == 'user')
 
     def measure(self, width):
@@ -319,6 +329,85 @@ class BubbleTranscript:
                 return item
         return None
 
+    def cursor_point(self):
+        screen = self.api.POINT()
+        self.api.user.GetCursorPos(C.byref(screen))
+        point = W.POINT(screen.x,screen.y)
+        self.api.user.ScreenToClient(self.hwnd,C.byref(point))
+        return point
+
+    def advances(self, dc, layout, span):
+        """Get caret positions in Python character indices from GDI's UTF-16 widths."""
+        text = layout.copy_text[span.start:span.end]
+        units = len(text.encode('utf-16-le',errors='surrogatepass'))//2
+        widths = (C.c_int*units)()
+        gdi = self.api.gdi
+        previous = gdi.SelectObject(dc,self.fonts[span.style])
+        measured = gdi.GetTextExtentExPointW(dc,text,units,0,None,widths,C.byref(W.SIZE()))
+        gdi.SelectObject(dc,previous)
+        if not measured:
+            return [round(i*span.width/len(text)) for i in range(len(text)+1)]
+        result = [0]
+        offset = 0
+        for char in text:
+            offset += 2 if ord(char)>0xffff else 1
+            result.append(max(0,min(span.width,widths[offset-1])))
+        return result
+
+    def selection_position(self, item, x, y):
+        layout = item['rich_layout']
+        if not layout.spans:
+            return 0
+        x -= item['x']+item['px']
+        y -= item['y']+item['py']+item['image_space']-self.offset
+        if y < 0:
+            return 0
+        if y >= layout.height:
+            return len(layout.copy_text)
+
+        def distance(span):
+            dy = max(span.y-y,y-(span.y+span.height-1),0)
+            dx = max(span.x-x,x-span.x-span.width,0)
+            return 3*dy+dx, dx
+
+        span = min(layout.spans,key=distance)
+        x -= span.x
+        if x <= 0:
+            return span.start
+        if x >= span.width:
+            return span.end
+        if span.style in (None,'formula'):
+            return span.start if x*2 < span.width else span.end
+        dc = self.api.user.GetDC(self.hwnd)
+        try:
+            positions = self.advances(dc,layout,span)
+        finally:
+            self.api.user.ReleaseDC(self.hwnd,dc)
+        midpoints = [(left+right)/2 for left,right in zip(positions,positions[1:])]
+        return span.start+bisect_right(midpoints,x)
+
+    def extend_selection(self, x, y):
+        anchor, previous = self.selection
+        caret = self.selection_position(self.copy_item,x,y)
+        if caret != previous:
+            self.selection = (anchor,caret)
+            self.api.user.InvalidateRect(self.hwnd,None,False)
+
+    def finish_selection(self):
+        if not self.selecting:
+            return
+        self.selecting = False
+        self.api.user.KillTimer(self.hwnd,self.SELECT_SCROLL_TIMER)
+        if self.api.user.GetCapture() == self.hwnd:
+            self.api.user.ReleaseCapture()
+
+    def selected_text(self, item):
+        if item is not self.copy_item:
+            return ''
+        start, end = sorted(self.selection)
+        value = item['rich_layout'].copy_text[start:end]
+        return value.replace('\n','\r\n')
+
     def copy_menu(self, item, point):
         a = self.api
         a.signature(a.user, 'CreatePopupMenu', W.HMENU)
@@ -329,11 +418,41 @@ class BubbleTranscript:
         if not menu:
             return
         try:
+            selected = self.selected_text(item)
+            if selected:
+                a.user.AppendMenuW(menu,0,2,'复制选中文字')
             a.user.AppendMenuW(menu,0,1,'复制原文')
-            if a.user.TrackPopupMenuEx(menu,0x182,point.x,point.y,self.hwnd,None) == 1:
+            command = a.user.TrackPopupMenuEx(menu,0x182,point.x,point.y,self.hwnd,None)
+            if command == 2 and selected:
+                copy_text(a,self.hwnd,selected)
+            elif command == 1:
                 copy_text(a,self.hwnd,item['text'])
         finally:
             a.user.DestroyMenu(menu)
+
+    def paint_selection(self, dc, item, left, top, bottom):
+        """Paint text backgrounds and return outlines for selected math tiles."""
+        if item is not self.copy_item or self.selection[0] == self.selection[1]:
+            return ()
+        start, end = sorted(self.selection)
+        layout = item['rich_layout']
+        outlines = []
+        for span in layout.spans:
+            y = top+span.y
+            if span.end <= start or span.start >= end or y+span.height <= 0 or y >= bottom:
+                continue
+            x1, x2 = 0, span.width
+            if span.style not in (None,'formula') and (span.start < start or span.end > end):
+                advances = self.advances(dc,layout,span)
+                x1 = advances[max(0,start-span.start)]
+                x2 = advances[min(span.end,end)-span.start]
+            x = left+span.x
+            box = W.RECT(x+x1,y,x+x2,y+span.height)
+            if span.style == 'formula':
+                outlines.append(box)
+            else:
+                self.api.user.FillRect(dc,C.byref(box),self.selection_brush)
+        return outlines
 
     def paint(self, dc):
         a = self.api
@@ -358,6 +477,7 @@ class BubbleTranscript:
                         self.reply_brushes[colour] = a.gdi.CreateSolidBrush(rgb(colour))
                     box = W.RECT(left+x,y,left+x+width,y+height)
                     a.user.FillRect(dc,C.byref(box),self.reply_brushes[colour])
+                outlines = self.paint_selection(dc,item,left,content_top,rect.bottom)
                 font = a.gdi.SelectObject(dc,self.chat.font)
                 alignment = a.gdi.SetTextAlign(dc,24)  # TA_BASELINE
                 a.gdi.SetBkMode(dc,1)
@@ -374,21 +494,53 @@ class BubbleTranscript:
                 for x,y,formula in rich.formulas:
                     if content_top+y+formula.height > 0 and content_top+y < rect.bottom:
                         paint_image(a,dc,formula.preview,left+x,content_top+y)
+                for outline in outlines:
+                    a.user.FrameRect(dc,C.byref(outline),self.selection_brush)
                 a.gdi.SetTextAlign(dc,alignment)
                 a.gdi.SelectObject(dc,font)
 
     def window_proc(self, hwnd, message, wparam, lparam):
         a = self.api
-        if message == 0x0201:
+        if message in (0x0200,0x0201,0x0202):
             x,y = C.c_short(lparam&0xffff).value,C.c_short(lparam>>16&0xffff).value
+        if message == 0x0201:
             image = self.image_at(x,y)
             if image:
                 self.chat.show_image(image)
                 return 0
             self.copy_item = self.rich_reply_at(x,y)
+            self.selection = (0,0)
+            a.user.InvalidateRect(hwnd,None,False)
             if self.copy_item:
+                anchor = self.selection_position(self.copy_item,x,y)
+                self.selection = (anchor,anchor)
                 a.user.SetFocus(hwnd)
+                a.user.SetCapture(hwnd)
+                self.selecting = a.user.GetCapture() == hwnd
                 return 0
+        if message in (0x0200,0x0202) and self.selecting:
+            self.extend_selection(x,y)
+            if message == 0x0202:
+                self.finish_selection()
+            else:
+                rect = W.RECT()
+                a.user.GetClientRect(hwnd,C.byref(rect))
+                if y < 0 or y >= rect.bottom:
+                    a.user.SetTimer(hwnd,self.SELECT_SCROLL_TIMER,55,None)
+                else:
+                    a.user.KillTimer(hwnd,self.SELECT_SCROLL_TIMER)
+            return 0
+        if message == 0x0113 and wparam == self.SELECT_SCROLL_TIMER and self.selecting:
+            point = self.cursor_point()
+            rect = W.RECT()
+            a.user.GetClientRect(hwnd,C.byref(rect))
+            if point.y < 0 or point.y >= rect.bottom:
+                direction = -1 if point.y < 0 else 1
+                self.scroll_to(self.offset+direction*max(1,round(18*self.chat.dpi)))
+                self.extend_selection(point.x,point.y)
+            return 0
+        if message in (0x001f,0x0215):  # WM_CANCELMODE / WM_CAPTURECHANGED
+            self.finish_selection()
         if message == 0x007b:
             if lparam == -1:
                 item = self.copy_item
@@ -402,16 +554,21 @@ class BubbleTranscript:
             if item:
                 self.copy_menu(item,point)
                 return 0
-        if message == 0x0100 and wparam == 67 and self.copy_item and a.user.GetKeyState(17)&0x8000:
-            copy_text(a,hwnd,self.copy_item['text'])
+        if self.copy_item and (message == 0x0301 or
+                (message == 0x0100 and wparam == 67 and a.user.GetKeyState(17)&0x8000)):
+            copy_text(a,hwnd,self.selected_text(self.copy_item) or self.copy_item['text'])
+            return 0
+        if (message == 0x0100 and wparam == 65 and self.copy_item and a.user.GetKeyState(17)&0x8000):
+            self.selection = (0,len(self.copy_item['rich_layout'].copy_text))
+            a.user.InvalidateRect(hwnd,None,False)
             return 0
         if message == 0x0020 and lparam&0xffff == 1:
-            cursor = a.POINT()
-            a.user.GetCursorPos(C.byref(cursor))
-            point = W.POINT(cursor.x,cursor.y)
-            a.user.ScreenToClient(hwnd,C.byref(point))
+            point = self.cursor_point()
             if self.image_at(point.x,point.y):
                 a.user.SetCursor(a.user.LoadCursorW(None,C.c_void_p(32649)))
+                return 1
+            if self.rich_reply_at(point.x,point.y):
+                a.user.SetCursor(a.user.LoadCursorW(None,C.c_void_p(32513)))
                 return 1
         if message == 0x000E:return len(self.plain_text)//2-1
         if message == 0x000D:
@@ -459,6 +616,10 @@ class BubbleTranscript:
 
     def bubble_proc(self, hwnd, message, wparam, lparam):
         item = self.text_controls.get(hwnd)
+        if message == 0x0201 and self.copy_item:
+            self.copy_item = None
+            self.selection = (0,0)
+            self.api.user.InvalidateRect(self.hwnd,None,False)
         if message == 0x020A:
             if self.chat.route_wheel(wparam,lparam):return 0
             self.mouse_wheel(wparam)
@@ -475,6 +636,7 @@ class BubbleTranscript:
         self.copy_item = None
         self.plain_text = b'\0\0'
         self.measurer = None
+        self.api.gdi.DeleteObject(self.selection_brush)
         for brush in self.brushes.values():self.api.gdi.DeleteObject(brush)
         self.brushes.clear()
         for brush in self.reply_brushes.values():self.api.gdi.DeleteObject(brush)

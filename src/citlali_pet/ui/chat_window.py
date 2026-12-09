@@ -131,7 +131,7 @@ class ChatWindow:
         self.add_control('close','BUTTON','×',(296,11,28,27),0x0001000b,self.CLOSE)
         self.add_control('subtitle','STATIC','DeepSeek · 对话与识图',(16,43,300,20))
         transcript = self.add_control('transcript','STATIC','',(16,70,308,224),
-            0x02000000 | 0x00200000,self.TRANSCRIPT)
+            0x02000000 | 0x00200000 | 0x00000100,self.TRANSCRIPT)  # SS_NOTIFY for mouse hit testing
         self.transcript = BubbleTranscript(self,transcript)
         input_hwnd = self.add_control('input','EDIT',self.draft,(16,306,308,58),
             0x00010000 | 0x00200000 | 0x00000004 | 0x00000040 | 0x00001000,self.INPUT)
@@ -329,7 +329,7 @@ class ChatWindow:
         if self.hwnd and not self.settings_visible and not self.owner.qa_mode:
             # Do not steal focus if the user has returned to another application.
             if (self.api.user.GetForegroundWindow() == self.hwnd
-                    and self.api.user.GetFocus() in self.controls.values()):
+                    and self.api.user.GetFocus() in (self.controls['input'],self.controls['send'])):
                 self.api.user.SetFocus(self.controls['input'])
 
     def invoke(self, command):

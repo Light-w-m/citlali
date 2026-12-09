@@ -145,12 +145,25 @@ def parse_reply(source):
 
 
 @dataclass(frozen=True)
+class SelectionSpan:
+    x: int
+    y: int
+    width: int
+    height: int
+    start: int
+    end: int
+    style: str | None = None  # Spaces and formulas are indivisible.
+
+
+@dataclass(frozen=True)
 class ReplyLayout:
     width: int
     height: int
     text: tuple   # (x, baseline, text, style)
     formulas: tuple  # (x, y, Formula)
     boxes: tuple  # (x, y, width, height, fill)
+    copy_text: str
+    spans: tuple[SelectionSpan, ...]
 
 
 class ReplyLayouter:
@@ -164,6 +177,15 @@ class ReplyLayouter:
         self.text = []
         self.formulas = []
         self.boxes = []
+        self.copy_parts = []
+        self.copy_length = 0
+        self.spans = []
+
+    def append_copy(self, text):
+        start = self.copy_length
+        self.copy_parts.append(text)
+        self.copy_length += len(text)
+        return start, self.copy_length
 
     def px(self, logical):
         return max(1, round(logical*self.dpi))
@@ -181,19 +203,27 @@ class ReplyLayouter:
             nonlocal x, y, used, spaces
             if row:
                 above, below = body_ascent, body_descent
-                for _, _, run in row:
+                for _, _, run, _, _ in row:
                     ascent, descent = ((run.ascent, run.height-run.ascent) if isinstance(run, Formula)
                                        else self.metrics[run.style])
                     above, below = max(above, ascent), max(below, descent)
-                for offset, pixels, run in row:
+                for offset, pixels, run, start, end in row:
                     if isinstance(run, Formula):
-                        self.formulas.append((left+offset, y+above-run.ascent, run))
+                        upper = y+above-run.ascent
+                        self.formulas.append((left+offset, upper, run))
+                        self.spans.append(SelectionSpan(left+offset,upper,pixels,run.height,start,end,'formula'))
                     else:
                         baseline = y+above
+                        ascent, descent = self.metrics[run.style]
+                        if run.value.isspace():
+                            self.spans.append(SelectionSpan(left+offset,baseline-ascent,pixels,
+                                                            ascent+descent,start,end))
+                            continue
                         if run.style == 'code' and not code_block:
-                            ascent, descent = self.metrics['code']
                             self.boxes.append((left+offset, baseline-ascent, pixels, ascent+descent, _CODE_BG))
                         self.text.append((left+offset, baseline, run.value, run.style))
+                        self.spans.append(SelectionSpan(left+offset,baseline-ascent,pixels,
+                                                        ascent+descent,start,end,run.style))
                 y += above+below
                 used = max(used, x)
             elif force:
@@ -202,22 +232,30 @@ class ReplyLayouter:
             x = 0
             spaces = ''
 
-        def add(run, pixels):
+        def add(run, pixels, value):
             nonlocal x, spaces
             style = 'body' if isinstance(run, Formula) else run.style
             gap = self.measure(spaces, style) if x or code_block else 0
+            if gap:
+                gap_start, gap_end = self.append_copy(spaces)
             if x and x+gap+pixels > width:
                 finish()
                 gap = 0
-            x += min(gap, max(0, width-x-pixels))
+            gap = min(gap, max(0, width-x-pixels))
+            if gap:
+                row.append((x, gap, Text(' ',style), gap_start, gap_end))
+                x += gap
             spaces = ''
+            start, end = self.append_copy(value)
             if row and isinstance(run, Text) and isinstance(row[-1][2], Text):
-                previous_x, previous_width, previous_run = row[-1]
-                if previous_run.style == run.style and previous_x+previous_width == x:
-                    row[-1] = (previous_x, previous_width+pixels, Text(previous_run.value+run.value, run.style))
+                previous_x, previous_width, previous_run, previous_start, previous_end = row[-1]
+                if (not previous_run.value.isspace() and previous_end == start
+                        and previous_run.style == run.style and previous_x+previous_width == x):
+                    row[-1] = (previous_x, previous_width+pixels, Text(previous_run.value+run.value, run.style),
+                               previous_start, end)
                     x += pixels
                     return
-            row.append((x, pixels, run))
+            row.append((x, pixels, run, start, end))
             x += pixels
 
         for run in runs:
@@ -227,14 +265,19 @@ class ReplyLayouter:
                 self.attempts += 1
                 if tile:
                     if run.display:
+                        if x:
+                            self.append_copy('\n')
                         finish()
                         inset = self.px(4)
                         self.formulas.append((left, y+inset, tile))
+                        start, end = self.append_copy(run.source)
+                        self.spans.append(SelectionSpan(left,y+inset,tile.width,tile.height,start,end,'formula'))
+                        self.append_copy('\n')
                         y += tile.height+2*inset
                         used = max(used, tile.width)
                         after_display = True
                     else:
-                        add(tile, tile.width)
+                        add(tile, tile.width, run.source)
                         after_display = False
                     continue
                 run = Text(run.source)
@@ -244,6 +287,7 @@ class ReplyLayouter:
                 after_display = False
             for word in _WORDS.findall(content):
                 if word == '\n':
+                    self.append_copy('\n')
                     finish(force=True)
                 elif word.isspace():
                     spaces += word.expandtabs(4)
@@ -251,9 +295,9 @@ class ReplyLayouter:
                     pixels = self.measure(word, run.style)
                     if pixels > width and len(word) > 1:
                         for char in word:
-                            add(Text(char, run.style), self.measure(char, run.style))
+                            add(Text(char, run.style), self.measure(char, run.style), char)
                     else:
-                        add(Text(word, run.style), pixels)
+                        add(Text(word, run.style), pixels, word)
         finish()
         return used, max(y, top+body_ascent+body_descent)
 
@@ -266,10 +310,14 @@ class ReplyLayouter:
         if columns*minimum >= width:
             # Wide tables become labelled records so columns never turn into
             # one-character-wide strips in the desktop pet's narrow panel.
-            for row in rows[1:] or (tuple(() for _ in rows[0]),):
+            for index, row in enumerate(rows[1:] or (tuple(() for _ in rows[0]),)):
+                if index:
+                    self.append_copy('\n')
                 y = top+pad
                 box_index = len(self.boxes)
-                for title, cell in zip(rows[0], row):
+                for column, (title, cell) in enumerate(zip(rows[0], row)):
+                    if column:
+                        self.append_copy('\n')
                     _, y = self.paragraph(title+(Text('：', 'strong'),)+cell, left+pad, y,
                                           max(1, width-2*pad), _CODE_BG)
                     y += self.px(3)
@@ -290,11 +338,15 @@ class ReplyLayouter:
         start = top
         border_index = len(self.boxes)
         for index, row in enumerate(rows):
+            if index:
+                self.append_copy('\n')
             colour = _TABLE_HEADER if index == 0 else '#ffffff'
             x = left+1
             bottom = top
             backgrounds = len(self.boxes)
-            for column_width, cell in zip(widths, row):
+            for column, (column_width, cell) in enumerate(zip(widths, row)):
+                if column:
+                    self.append_copy('\t')
                 _, end = self.paragraph(cell, x+pad, top+pad+1,
                                         max(1, column_width-2*pad-1), colour)
                 bottom = max(bottom, end+pad+1)
@@ -310,6 +362,8 @@ class ReplyLayouter:
     def layout(self, reply, width):
         y = used = 0
         for block in reply.blocks:
+            if self.copy_parts and not self.copy_parts[-1].endswith('\n'):
+                self.append_copy('\n')
             left = min(self.px(18)*block.indent, width//3)
             available = max(1, width-left)
             if isinstance(block, Table):
@@ -322,8 +376,14 @@ class ReplyLayouter:
             else:
                 if block.marker and left:
                     marker_width = self.measure(block.marker, 'strong')
-                    self.text.append((max(0, left-marker_width-self.px(4)),
-                                      y+self.metrics['body'][0], block.marker, 'strong'))
+                    marker_x = max(0,left-marker_width-self.px(4))
+                    baseline = y+self.metrics['body'][0]
+                    self.text.append((marker_x,baseline,block.marker,'strong'))
+                    start, end = self.append_copy(block.marker)
+                    self.append_copy(' ')
+                    ascent, descent = self.metrics['strong']
+                    self.spans.append(SelectionSpan(marker_x,baseline-ascent,marker_width,
+                                                    ascent+descent,start,end))
                 if block.kind == 'code':
                     pad = self.px(6)
                     start = len(self.boxes)
@@ -339,4 +399,5 @@ class ReplyLayouter:
             y += self.px(4 if isinstance(block, Paragraph) and block.indent else 8)
         if not (reply.formatted or self.formulas):
             return None
-        return ReplyLayout(used, y, tuple(self.text), tuple(self.formulas), tuple(self.boxes))
+        return ReplyLayout(used,y,tuple(self.text),tuple(self.formulas),tuple(self.boxes),
+                           ''.join(self.copy_parts),tuple(self.spans))
