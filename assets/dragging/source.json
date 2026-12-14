@@ -4,8 +4,8 @@
   "source_sha256": "ec0cbbb95e8d6c4abaaa942435808aba05849714916cac4c7ff6337ace4a0714",
   "source_frames": 71,
   "source_duration_ms": 2960,
-  "output_frames": 186,
-  "duration_ms": 3100,
+  "output_frames": 176,
+  "duration_ms": 2933,
   "fps": 60,
   "canvas": [
     840,
@@ -25,17 +25,22 @@
   },
   "files": {
     "pet-frames.bin": {
-      "bytes": 84993035,
-      "sha256": "ec1fc9e957e639c645374ead32f6646f44dbe919a5bb0c3853143523fbef4663"
+      "bytes": 80682263,
+      "sha256": "01a6b8b7fa2775102ce42b3c4d99a340657263eca1b8e8a1ca3d658b94dc5026"
     },
     "pet-frames.json": {
-      "bytes": 17762,
-      "sha256": "bfd3293356a408bbf815e28fce2ae0f152a052ec40814ad0a1318284923f8e0a"
+      "bytes": 16812,
+      "sha256": "3565dedca10ba91e572dcae7322dccb5f9e572ffeda704d13b126d5c165936e1"
     }
   },
   "layout_native_offset": [
     189,
     63
   ],
-  "bottom_edge_feather_pixels": 24
+  "bottom_edge_feather_pixels": 24,
+  "motion_cadence": {
+    "script": "work/smooth_motion.py",
+    "source_sha256": "ec1fc9e957e639c645374ead32f6646f44dbe919a5bb0c3853143523fbef4663",
+    "method": "Close on the last moving GIF pose without the padded hold."
+  }
 }

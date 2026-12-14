@@ -22,7 +22,7 @@ samples = []
 for scale in (1, 1.3):
     qa_path = exe.parent/'work/reading-playback-qa.json'
     qa_path.unlink(missing_ok=True)
-    subprocess.run([str(exe), '--qa-seconds', '18.5', '--qa-reading', '--qa-scale', str(scale)],
+    subprocess.run([str(exe), '--qa-passive', '--qa-seconds', '18.5', '--qa-reading', '--qa-scale', str(scale)],
                    cwd=exe.parent, check=True, timeout=45)
     raw = json.loads(qa_path.read_text())
     draws = raw['draws']

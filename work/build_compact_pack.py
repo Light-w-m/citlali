@@ -40,7 +40,7 @@ def encode(number,raw,box,previous,previous_box):
     image=Image.frombytes('RGBA',(box[2]-box[0],box[3]-box[1]),raw)
     def webp(source):
         buffer=io.BytesIO()
-        source.save(buffer,format='WEBP',lossless=True,exact=True,method=1,quality=90)
+        source.save(buffer,format='WEBP',lossless=True,exact=True,method=3,quality=90)
         encoded=buffer.getvalue()
         # Preserve RGB beneath transparency too; this matters before resizing.
         with Image.open(io.BytesIO(encoded)) as decoded:
@@ -73,7 +73,7 @@ def build(root=ROOT,output=None):
            'display_canvas':manifest['display_canvas'],'data':'pet-frames.bin','animations':{},
            'source_files':signature,'max_dependency_depth':GROUP-1}
     temporary=output/'pet-frames.part.bin'
-    with temporary.open('wb') as packed,ThreadPoolExecutor(max_workers=4) as pool:
+    with temporary.open('wb') as packed,ThreadPoolExecutor(max_workers=6) as pool:
         for name in (*manifest['animations'],'dragging','stomping','walking_left','walking_right'):
             frames=[]
             def source_frames():

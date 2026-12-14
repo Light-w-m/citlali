@@ -262,9 +262,9 @@
       "reverse_for_right_to_left": true
     }
   },
-  "one_original_frame_per_output": true,
-  "rgb_temporal_blending": false,
-  "synthetic_interpolation": false,
+  "one_original_frame_per_output": false,
+  "rgb_temporal_blending": true,
+  "synthetic_interpolation": true,
   "turn": "recorded turn, reversed for opposite direction",
   "colour_match": {
     "source_rgb": [
@@ -474,12 +474,24 @@
   },
   "files": {
     "pet-frames.bin": {
-      "bytes": 61133139,
-      "sha256": "c37d410284393f723a42fdb55e5f3fd11a2131e6eba3cd8f874ff28349bda5b5"
+      "bytes": 67307869,
+      "sha256": "ed21dd61f6d75d85b6c04bcdb2847dc16a0f765e95030f2680608935e67f9bca"
     },
     "pet-frames.json": {
       "bytes": 19342,
-      "sha256": "e5ce6eafc43b2168709725b57c39fa6c4fb694bcf56f4cbd64287d126cd24f45"
+      "sha256": "7de2a23cc78cacbee9b16e6bdfe5402f92cbcb7d56b621cbdae11c03acb838d8"
+    }
+  },
+  "motion_cadence": {
+    "script": "work/smooth_motion.py",
+    "source_sha256": "c37d410284393f723a42fdb55e5f3fd11a2131e6eba3cd8f874ff28349bda5b5",
+    "method": "Match planted soles across both loops and reconstruct two missing left steps.",
+    "interpolated_frames": {
+      "left": [
+        37,
+        44
+      ],
+      "right": []
     }
   }
 }

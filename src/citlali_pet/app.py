@@ -13,12 +13,13 @@ from pathlib import Path
 import random
 import sys
 import time
+from .animation.pacing import FrameWait
 from .animation.frame_stream import FrameArchive, FrameStream
 from .ui.expressions import ExpressionBadge, ExpressionPicker, StickerLibrary
 from .ui.pet_menu import PinkMenu, monitor_work_area
 from .ui.chat_window import ChatWindow
 from .ui.chat_reactions import choose_expression
-from .animation.playback import Playback
+from .animation.playback import Playback, presentation_timeline
 from .audio.voice_library import VoiceLibrary
 from .audio.voices import VoicePicker, VoicePlayer
 from .audio.voice_actions import VoiceActions
@@ -169,11 +170,14 @@ class DesktopPet:
         self.voice_manual = False
         self.voice_reaction = False
         self.displayed_frame = None
+        self.waiting_for_frame = False
+        self.cold_retries = 0
         self.hwnd = None
         self.dc = self.bitmap = self.old_bitmap = self.bits = None
         self.surface = None
         self.blend = BLEND(0, 0, 255, 1)
         self.load_frames()
+        self.stream.request(self.current, 0, (self.width, self.height))
         self.clock=Playback({name:animation['duration'] for name,animation in self.animations.items()})
         self.qa_target=None
         work = W.RECT()
@@ -205,10 +209,13 @@ class DesktopPet:
         # Layered + topmost + tool window: alpha edges, no frame or taskbar button.
         extended_style = 0x00080000 | 0x00000008
         extended_style |= 0x00040000 if '--qa-ui' in sys.argv else 0x00000080
+        if self.qa_mode and '--qa-passive' in sys.argv:
+            extended_style |= 0x00000020 | 0x08000000  # click-through, no activation
         self.hwnd = user.CreateWindowExW(extended_style, classname, 'Citlali Desktop Pet — 茜特菈莉', 0x80000000, self.x, self.y, self.width, self.height, None, None, self.instance, None)
         if not self.hwnd:
             raise C.WinError(C.get_last_error())
         self.create_surface()
+        self.stream.get(self.current, 0, (self.width, self.height), prime=True)
         self.draw(0)
         user.ShowWindow(self.hwnd, 4)
         self.last_tick=self.started=time.perf_counter()
@@ -233,7 +240,8 @@ class DesktopPet:
                     if optional.is_file():
                         archive.include(optional)
                         break
-            self.animations = archive.animations
+            self.animations = {name: presentation_timeline(name, recording)
+                               for name, recording in archive.animations.items()}
             # Stable upper-right pose bounds in default display coordinates.
             sx, sy = (d/n for d, n in zip(archive.display_canvas, archive.canvas))
             self.pose_bounds = {
@@ -243,7 +251,7 @@ class DesktopPet:
                        max(f['native'][5] for f in animation['frames'])*sy)
                 for name, animation in self.animations.items()}
             self.expression_anchors = {name:(bounds[2],bounds[1]) for name,bounds in self.pose_bounds.items()}
-            self.stream = FrameStream(archive)
+            self.stream = FrameStream(archive, self.animations)
         else:
             self.stream.clear()
 
@@ -273,7 +281,12 @@ class DesktopPet:
             gdi.DeleteDC(self.dc)
         self.dc=self.bitmap=self.old_bitmap=self.bits=None
 
-    def draw(self,index):
+    def draw(self,index,*,realtime=False):
+        # Only startup, explicit seeks and surface recreation may block.
+        # On a cold read keep the old surface and retry without consuming
+        # the next media frame or blocking mouse and keyboard messages.
+        read = self.stream.try_get if realtime else self.stream.get
+        self.waiting_for_frame = True
         render_start=time.perf_counter()
         self.frame_index=index
         size=self.width,self.height
@@ -290,13 +303,17 @@ class DesktopPet:
                 # This fade displays one pose at a time. Do not decode both
                 # sides or switch the reader's plan twice during each exit tick.
                 if walk.weight < .5:
-                    base = walk.entry_frame if walk.active else self.stream.get(self.current,index,size)
+                    base = walk.entry_frame if walk.active else read(self.current,index,size)
+                    if base is None:return
                     frame = walk.blend(base,size,base)
                 else:
-                    frame = walk.blend(self.stream.get(walk.name,render_index,size),size,None)
+                    pose = read(walk.name,render_index,size)
+                    if pose is None:return
+                    frame = walk.blend(pose,size,None)
         elif self.stomp_motion.visible and not self.stomp_motion.preparing:
-            base = self.stream.get(self.current,index,size) if self.stomp_motion.held_frame is None else None
-            if base is not None:
+            if self.stomp_motion.held_frame is None:
+                base = read(self.current,index,size)
+                if base is None:return
                 self.stomp_motion.held_frame = self.stomp_motion.entry_frame = base
             animation = self.animations['stomping']
             render_index = min(bisect_right(animation['endpoints'],self.stomp_motion.elapsed),len(animation['frames'])-1)
@@ -307,27 +324,37 @@ class DesktopPet:
                 outgoing = self.stream.peek('dragging',drag_index,size)
                 if outgoing is not None:
                     base = self.drag_motion.blend(outgoing,size)
-            frame = self.stomp_motion.blend(self.stream.get('stomping',render_index,size),size,base)
+            pose = read('stomping',render_index,size)
+            if pose is None:return
+            frame = self.stomp_motion.blend(pose,size,base)
         elif self.stomp_motion.preparing and not self.drag_motion.visible:
             frame=self.displayed_frame
         elif self.drag_motion.visible and 'dragging' in self.animations:
             if self.drag_motion.held_frame is None:
-                self.drag_motion.held_frame=self.stream.get(self.current,index,size)
+                self.drag_motion.held_frame=read(self.current,index,size)
+                if self.drag_motion.held_frame is None:return
                 self.drag_motion.entry_frame=self.drag_motion.held_frame
             animation=self.animations['dragging']
             phase=self.drag_motion.elapsed%animation['duration']
             render_index=min(bisect_right(animation['endpoints'],phase),len(animation['frames'])-1)
             render_name='dragging'
             if self.drag_motion.weight < .5:
-                source=self.drag_motion.entry_frame if self.drag_motion.active else self.drag_motion.held_frame
-                if not self.drag_motion.active:self.stream.request(self.current,index,size)
+                source=self.drag_motion.entry_frame
+                if not self.drag_motion.active:
+                    self.stream.request(self.current,index,size)
+                    ready = self.stream.peek(self.current,index,size)
+                    if ready is not None:self.drag_motion.held_frame=ready
+                    source=self.drag_motion.held_frame
             else:
-                source=self.stream.get('dragging',render_index,size)
+                source=read('dragging',render_index,size)
+                if source is None:return
             frame=self.drag_motion.blend(source,size)
         else:
             self.drag_motion.clear()
             self.stomp_motion.clear()
-            frame=self.stream.get(self.current,index,size)
+            frame=read(self.current,index,size)
+        if frame is None:return
+        self.waiting_for_frame = False
         self.displayed_frame=frame
         self.surface.paint(frame)
         pt=POINT(self.x,self.y)
@@ -355,10 +382,11 @@ class DesktopPet:
         if self.walking.visible:
             self.stop_walking()
             self.clock.current = self.current = name
-            self.clock.position = self.elapsed = 0.0
+            self.clock.position = self.elapsed = self.clock.stage_elapsed = 0.0
+            self.stream.prefetch([(name,i,(self.width,self.height)) for i in range(3)])
+            self.last_frame = -1
         self.clock.request(name,automatic)
         self.auto=automatic
-        self.last_tick=time.perf_counter()
         logging.info('Requested %s auto=%s current=%s pending=%s',name,automatic,self.current,self.clock.pending)
 
     def tick(self):
@@ -367,6 +395,13 @@ class DesktopPet:
             self.chat.follow()
         now=time.perf_counter()
         dt=max(0,now-self.last_tick)
+        if self.waiting_for_frame:
+            dt = 0.0
+            self.cold_retries += 1
+        elif dt > .003:
+            # Under load, advance through at most one deadline. A late
+            # wake may borrow 3 ms from the next frame, never a whole pose.
+            dt = min(dt, self.next_deadline()-self.last_tick+.003)
         self.last_tick=now
         if self.qa_seconds and now-self.started>=self.qa_seconds:
             user.DestroyWindow(self.hwnd)
@@ -450,6 +485,14 @@ class DesktopPet:
                     # fade before decoding the return animation. Its neutral
                     # standing frame is already held from initial preparation.
                     self.stream.prefetch()
+        if self.drag_motion.visible and not self.drag_motion.active and not stomp.visible:
+            # The drag held the main clock. Warm that exact phase now,
+            # including its delta dependencies, while the close-up exits.
+            self.stream.prefetch(self.return_keys(0))
+        if self.drag_motion.active and self.last_drag_frame is None and not stomp.visible:
+            # An input event can arrive just before the old frame deadline.
+            # Do not charge the previous action's elapsed time to the drag.
+            dt = 0
         self.drag_motion.advance(dt)
         if self.drag_motion.active and self.drag_motion.weight >= 1 and not self.stomp_motion.visible:
             self.warm_stomp()
@@ -462,7 +505,7 @@ class DesktopPet:
             if stomp.elapsed >= stomp.FADE_IN:
                 self.drag_motion.clear()
         interacting=self.drag_motion.visible or self.stomp_motion.visible
-        if self.paused and not (was_interacting or interacting):return
+        if self.paused and not (was_interacting or interacting or self.waiting_for_frame):return
         previous=self.current
         if not self.paused and not (was_interacting or interacting):
             self.warm_main_transition(dt)
@@ -478,17 +521,19 @@ class DesktopPet:
         t=self.elapsed%animation['duration']
         index=min(bisect_right(animation['endpoints'],t),len(animation['frames'])-1)
         drag_changed=False
-        if self.drag_motion.visible:
+        if self.drag_motion.visible and (not stomp.visible or stomp.preparing):
             drag=self.animations['dragging']
             phase=self.drag_motion.elapsed%drag['duration']
             drag_index=min(bisect_right(drag['endpoints'],phase),len(drag['frames'])-1)
-            drag_changed=drag_index!=self.last_drag_frame or 0 < self.drag_motion.weight < 1
+            drag_changed=drag_index!=self.last_drag_frame
         stomp_changed=False
-        if self.stomp_motion.visible:
+        if self.stomp_motion.visible and not self.stomp_motion.preparing:
             stomp=self.animations['stomping']
             stomp_index=min(bisect_right(stomp['endpoints'],self.stomp_motion.elapsed),len(stomp['frames'])-1)
-            stomp_changed=stomp_index!=self.last_stomp_frame or 0 < self.stomp_motion.weight < 1
-        if index!=self.last_frame or drag_changed or stomp_changed or (was_interacting and not interacting):self.draw(index)
+            stomp_changed=stomp_index!=self.last_stomp_frame
+        if (self.waiting_for_frame or index != self.last_frame or drag_changed or stomp_changed
+                or (was_interacting and not interacting)):
+            self.draw(index,realtime=True)
         if was_stomping and not interacting:
             self.stream.prefetch()
 
@@ -525,7 +570,8 @@ class DesktopPet:
         if limits[1] < limits[0]:
             return False
         self.walking.start(self.x,self.y,limits,self.scale,self.displayed_frame)
-        self.stream.prefetch([(self.walking.name,i,(self.width,self.height)) for i in range(3)])
+        self.stream.prefetch()
+        self.stream.request(self.walking.name,0,(self.width,self.height))
         self.last_tick = time.perf_counter()
         return True
 
@@ -543,12 +589,9 @@ class DesktopPet:
         old_position = self.x,self.y
         size = self.width,self.height
         if walk.preparing:
-            keys = [(walk.name,i,size) for i in range(3)]
-            self.stream.prefetch(keys)
-            if not all(self.stream.peek(*key) is not None for key in keys):return
-            self.stream.request(walk.name,0,size)
+            # The first half of the transition uses the outgoing surface.
+            # Start it immediately while the reader prepares the gait.
             walk.preparing = False
-            self.last_tick = time.perf_counter()
             dt = 0
         if walk.active:
             other = 'walking_right' if walk.direction < 0 else 'walking_left'
@@ -557,6 +600,7 @@ class DesktopPet:
                 self.stream.prefetch([(other,i,size) for i in range(3)])
             else:
                 self.stream.prefetch()
+        previous_weight = walk.weight
         walk.advance(dt)
         if walk.active:
             self.x,self.y = round(walk.x),walk.y
@@ -568,17 +612,20 @@ class DesktopPet:
                     record = next(r for r in self.voices.records if r['title'] == title)
                     if self.play_voice(record['id'],automatic=True):self.walking_speech.started(record['id'])
                     else:self.walking_speech.defer()
-        elif not self.paused:
-            self.clock.advance(dt)
+        elif not self.paused and walk.weight < .5:
+            # Use the incoming clock for the visible side of the exit.
+            # Start at zero so the first idle frame lasts a full interval.
+            if previous_weight < .5:
+                self.clock.advance(dt)
             self.elapsed = self.clock.position
         animation = self.animations[self.current]
         index = min(bisect_right(animation['endpoints'],self.clock.position),len(animation['frames'])-1)
         animation = self.animations[walk.name]
         phase=walk.elapsed % animation['duration']
         walking_index = min(bisect_right(animation['endpoints'],phase),len(animation['frames'])-1)
-        changing_blend = 0 < walk.weight < 1
-        if not walk.visible or changing_blend or self.last_walk_frame != (walk.name,walking_index):
-            self.draw(index)
+        if (self.waiting_for_frame or not walk.visible or index != self.last_frame or
+                self.last_walk_frame != (walk.name,walking_index)):
+            self.draw(index,realtime=True)
         elif old_position != (self.x,self.y):
             # An input/message can wake us before the next media deadline.
             # Move the existing surface without decoding or repainting it.
@@ -589,7 +636,6 @@ class DesktopPet:
                 'left':walk.left,'right':walk.right,'time':time.perf_counter()})
         if not walk.visible:
             walk.clear()
-            self.last_frame = -1
             self.stream.prefetch()
 
     def warm_stomp(self):
@@ -613,7 +659,7 @@ class DesktopPet:
     def return_keys(self, seconds):
         stomp=self.stomp_motion
         clock=copy.copy(self.clock)
-        if not self.paused and stomp.elapsed+seconds >= stomp.duration:
+        if stomp.visible and not self.paused and stomp.elapsed+seconds >= stomp.duration:
             clock.advance(self.animations['standing']['endpoints'][0]+max(0,stomp.elapsed+seconds-stomp.duration))
         keys=[]
         for _ in range(3):
@@ -621,7 +667,9 @@ class DesktopPet:
             index=min(bisect_right(animation['endpoints'],clock.position),len(animation['frames'])-1)
             keys.append((clock.current,index,(self.width,self.height)))
             if not self.paused:
-                clock.advance(1/60)
+                # Follow the exact deadlines, including the adjusted common
+                # endpoint. A fixed 1/60 tick can request frame zero twice.
+                clock.advance(animation['endpoints'][index]-clock.position+1e-9)
         return keys
 
     def clamp_position(self):
@@ -691,7 +739,8 @@ class DesktopPet:
         return 'dragging' if self.drag_motion.visible and 'dragging' in self.animations else self.current
 
     def start_drag_animation(self):
-        if self.walking.visible:
+        leaving_walk = self.walking.visible
+        if leaving_walk:
             self.stop_walking()
             self.walking.clear()
         if 'dragging' in self.animations:
@@ -702,6 +751,9 @@ class DesktopPet:
                 self.drag_motion.start(self.displayed_frame,base)
             else:
                 self.drag_motion.start(self.displayed_frame)
+                if leaving_walk:
+                    idle = self.stream.peek('standing',0,(self.width,self.height))
+                    if idle is not None:self.drag_motion.held_frame=idle
             self.stream.prefetch()
             self.stream.request('dragging',self.drag_index(),(self.width,self.height))
             self.last_frame=-1
@@ -969,6 +1021,7 @@ class DesktopPet:
                         'peak_cache_bytes':self.stream.peak_cache_bytes,'peak_cache_frames':self.stream.peak_cache_frames,
                         'native_cache_peak_bytes':self.stream.archive.peak_raw_cache_bytes,
                         'loop_cache_peak_bytes':self.stream.archive.loop_cache.peak_bytes,
+                        'cold_retries':self.cold_retries,
                         'walking_states':self.walking_states,
                         'reaction_states':self.reaction_states}
                     self.qa_report.parent.mkdir(exist_ok=True)
@@ -981,47 +1034,43 @@ class DesktopPet:
             return 0
         return user.DefWindowProcW(hwnd,msg,wparam,lparam)
 
+    def next_deadline(self):
+        if self.waiting_for_frame or self.stomp_motion.preparing:
+            return self.last_tick+.002
+        if self.walking.visible and (self.walking.active or self.walking.weight >= .5 or self.paused):
+            name, elapsed = self.walking.name, self.walking.elapsed
+        elif self.stomp_motion.visible:
+            name, elapsed = 'stomping', self.stomp_motion.elapsed
+        elif self.drag_motion.visible:
+            name, elapsed = 'dragging', self.drag_motion.elapsed
+        elif self.paused:
+            return self.last_tick+.030
+        else:
+            name, elapsed = self.current, self.elapsed
+        animation = self.animations[name]
+        phase = elapsed % animation['duration']
+        deadlines = animation['endpoints']
+        return self.last_tick+(deadlines[bisect_right(deadlines,phase)]-phase)
+
     def run(self):
-        message=W.MSG()
-        while True:
-            while user.PeekMessageW(C.byref(message),None,0,0,1):
-                if message.message==0x0012:return
-                if self.chat and self.chat.dialog_key(message):continue
-                user.TranslateMessage(C.byref(message))
-                user.DispatchMessageW(C.byref(message))
-            self.tick()
-            if not self.bits:continue
-            if self.walking.visible:
-                animation=self.animations[self.walking.name]
-                phase=self.walking.elapsed % animation['duration']
-                index=min(bisect_right(animation['endpoints'],phase),len(animation['frames'])-1)
-                remaining=animation['endpoints'][index]-phase
-                if not self.walking.active:remaining=1/60
-                timeout=5 if self.walking.preparing else max(1,math.ceil(remaining*1000-(time.perf_counter()-self.last_tick)*1000))
-            elif self.stomp_motion.visible:
-                animation=self.animations['stomping']
-                phase=self.stomp_motion.elapsed
-                index=min(bisect_right(animation['endpoints'],phase),len(animation['frames'])-1)
-                remaining=animation['endpoints'][index]-phase
-                timeout=max(1,math.ceil(remaining*1000-(time.perf_counter()-self.last_tick)*1000))
-            elif self.drag_motion.visible:
-                animation=self.animations['dragging']
-                phase=self.drag_motion.elapsed%animation['duration']
-                index=min(bisect_right(animation['endpoints'],phase),len(animation['frames'])-1)
-                remaining=animation['endpoints'][index]-phase
-                timeout=max(1,math.ceil(remaining*1000-(time.perf_counter()-self.last_tick)*1000))
-            elif self.paused:
-                timeout=30
-            else:
-                animation=self.animations[self.current]
-                t=self.elapsed
-                index=min(bisect_right(animation['endpoints'],t),len(animation['frames'])-1)
-                remaining=animation['endpoints'][index]-t
-                # WM_TIMER has a 10 ms floor. Waiting for each media deadline
-                # allows the 16/17 ms animation cadence without 10/20 ms beats.
-                timeout=max(1,math.ceil(remaining*1000-(time.perf_counter()-self.last_tick)*1000))
-            result=user.MsgWaitForMultipleObjectsEx(0,None,timeout,0x04FF,0x0004)
-            if result==0xffffffff:raise C.WinError(C.get_last_error())
+        message = W.MSG()
+        waiter = FrameWait(kernel, user)
+        try:
+            while True:
+                # Bound the message batch: continuous mouse movement must
+                # not starve the renderer while dragging.
+                for _ in range(32):
+                    if not user.PeekMessageW(C.byref(message),None,0,0,1):break
+                    if message.message == 0x0012:return
+                    if self.chat and self.chat.dialog_key(message):continue
+                    user.TranslateMessage(C.byref(message))
+                    user.DispatchMessageW(C.byref(message))
+                if not self.bits:continue
+                self.tick()
+                if self.bits:waiter.wait(self.next_deadline())
+        finally:
+            waiter.close()
+
 
 def main():
     try:

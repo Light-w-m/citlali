@@ -2,7 +2,7 @@
 
 
 class DragMotion:
-    FADE_SECONDS = .16
+    FADE_SECONDS = .12
 
     def __init__(self):
         self.active = False
@@ -46,11 +46,11 @@ def blend_frames(base, frame, size, weight):
         return frame
     if weight <= 0:
         return base
-    weight = weight*weight*(3-2*weight)
-    # A standing body and a grabbed close-up have different silhouettes. A
-    # dissolve draws both as ghosts, and allocates two full canvases per tick.
-    # Fade one pose out, then the other in, scaling premultiplied colour and
-    # alpha together. Work only on the visible tile and retain its exact bounds.
-    chosen,opacity = (base or frame,1-2*weight) if weight < .5 else (frame,2*weight-1)
+    # A close-up and a full body have incompatible silhouettes. Show only
+    # one at any instant. Ease both sides to a visible midpoint so there
+    # is no transparent flash or hole in the window's alpha hit test.
+    chosen = (base or frame) if weight < .5 else frame
+    distance = abs(2*weight-1)
+    opacity = .36+.64*distance*distance*(3-2*distance)
     table = bytes(round(i*opacity) for i in range(256))
     return dict(chosen,pixels=chosen['pixels'].translate(table))

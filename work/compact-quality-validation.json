@@ -19,7 +19,7 @@
       "random_seeks_compared": 4
     },
     "dragging": {
-      "native_and_default_frames_compared": 186,
+      "native_and_default_frames_compared": 176,
       "pixel_differences": 0,
       "additional_sizes_compared": 12,
       "random_seeks_compared": 4
@@ -44,7 +44,7 @@
     }
   },
   "all_native_pixels_alpha_offsets_and_timings_identical": true,
-  "native_cache_peak_bytes": 11650876,
-  "standing_loop_cache_peak_bytes": 8305374,
-  "compact_pack_bytes": 237375128
+  "native_cache_peak_bytes": 11728008,
+  "standing_loop_cache_peak_bytes": 8305197,
+  "compact_pack_bytes": 284887766
 }

@@ -1,6 +1,9 @@
 """Horizontal roaming and sparse, completion-driven ascension speech."""
 import random
 
+from .drag_motion import blend_frames
+
+
 class WalkingMotion:
     SPEED = 58.0  # Default display pixels/sec; follows the scale of the gait.
     FADE = .12
@@ -61,16 +64,8 @@ class WalkingMotion:
         return False
 
     def blend(self, frame, size, return_frame):
-        # A single pose per draw, including transitions. Never dissolve two
-        # silhouettes into the double legs/arms seen in the previous version.
-        if self.weight >= 1:return frame
         base = self.entry_frame if self.active else return_frame
-        if self.weight < .5:
-            chosen,opacity=base or return_frame,1-2*self.weight
-        else:
-            chosen,opacity=frame,2*self.weight-1
-        table=bytes(round(i*opacity) for i in range(256))
-        return dict(chosen,pixels=chosen['pixels'].translate(table))
+        return blend_frames(base, frame, size, self.weight)
 
 
 class WalkingSpeech:

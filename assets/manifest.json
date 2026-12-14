@@ -20,7 +20,7 @@
       ],
       "source_file": "2026-10-14 21-04-51.mp4",
       "lossless": true,
-      "native_frames": true,
+      "native_frames": false,
       "full_character_and_pillow": true,
       "endpoint_blend_ms": 200,
       "standing_contours_repaired": true,
@@ -37,7 +37,7 @@
       ],
       "source_file": "2026-10-14 21-04-10.mp4",
       "lossless": true,
-      "native_frames": true,
+      "native_frames": false,
       "full_character_and_pillow": true,
       "endpoint_blend_ms": 200,
       "standing_contours_repaired": true,
@@ -54,7 +54,7 @@
       ],
       "source_file": "2026-10-14 21-04-51.mp4",
       "lossless": true,
-      "native_frames": true,
+      "native_frames": false,
       "full_character_and_pillow": true,
       "endpoint_blend_ms": 200,
       "standing_contours_repaired": true,
@@ -734,5 +734,16 @@
     "frame_count_and_duration_sequence_unchanged": true,
     "original_framing_and_relative_positions_unchanged": true,
     "validation": "work/reading-bottom-validation.json"
+  },
+  "motion_cadence": {
+    "script": "work/smooth_motion.py",
+    "method": "Bidirectional motion compensation for repeated poses, registered RGBA with single-edge occlusion selection.",
+    "source_sha256": {
+      "standing-obs.webp": "59b959a4caa9ea562bb44012d5cc94a2253f97f7cccd6a577c8078d5f84c9348",
+      "reading-obs.webp": "8f44562fcbb86f8e78c5de1176c9a5d1286d902ed62a1f9808e3dfe6ca6a9425",
+      "drinking-obs.webp": "97aa991ed0939ce48da0c0bcb68e0eacc3f77d0c33cf9cb0c6f46e665c9f9696"
+    },
+    "original_timing_preserved": true,
+    "shared_standing_endpoint_preserved": true
   }
 }

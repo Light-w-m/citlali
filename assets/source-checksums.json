@@ -2,16 +2,16 @@
   "version": 1,
   "files": {
     "standing-obs.webp": {
-      "bytes": 19349284,
-      "sha256": "59b959a4caa9ea562bb44012d5cc94a2253f97f7cccd6a577c8078d5f84c9348"
+      "bytes": 19740578,
+      "sha256": "d5f526109bf1461ba8d45182885a8115c41079e83161a845c465752c4c94b17e"
     },
     "reading-obs.webp": {
-      "bytes": 107413080,
-      "sha256": "8f44562fcbb86f8e78c5de1176c9a5d1286d902ed62a1f9808e3dfe6ca6a9425"
+      "bytes": 118958650,
+      "sha256": "901268c805dbc7aca93dc8515c6004b1b84feed7380de37c232f37abc95a3f8a"
     },
     "drinking-obs.webp": {
-      "bytes": 107308350,
-      "sha256": "97aa991ed0939ce48da0c0bcb68e0eacc3f77d0c33cf9cb0c6f46e665c9f9696"
+      "bytes": 116780672,
+      "sha256": "1555b174eea549873b9144be688c0d747ac54a83d82902a2881d51e4c5b797b7"
     }
   }
 }

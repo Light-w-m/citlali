@@ -235,8 +235,9 @@ class FrameArchive:
 
 class FrameStream:
     """Eight frames of lookahead; at most 12 frames / 24 MiB cached."""
-    def __init__(self, archive):
+    def __init__(self, archive, timeline=None):
         self.archive = archive
+        self.frame_counts = {k: len(a['frames']) for k, a in (timeline or archive.animations).items()}
         self.cache = OrderedDict()
         self.cache_bytes = 0
         self.peak_cache_bytes = 0
@@ -251,9 +252,25 @@ class FrameStream:
         self.worker.start()
 
     def _key(self, name, number, size):
-        if not 0 <= number < len(self.archive.animations[name]['frames']):
+        if not 0 <= number < self.frame_counts[name]:
             raise IndexError(f'Animation frame out of range: {name} {number}')
         return name, number, size
+
+    def try_get(self, name, number, size):
+        """Prioritize the requested frame. The UI retries misses on its next wake."""
+        key = self._key(name, number, size)
+        with self.condition:
+            if self.error:
+                raise RuntimeError('Animation reader failed') from self.error
+            if self.stopped:
+                raise RuntimeError('Animation reader closed')
+            if self.plan != key:
+                self.plan = key
+                self.condition.notify_all()
+            frame = self.cache.get(key)
+            if frame is not None:
+                self.cache.move_to_end(key)
+            return frame
 
     def request(self, name, number, size):
         """Select the playback plan without blocking the window thread."""
@@ -283,12 +300,16 @@ class FrameStream:
                 self.cache.move_to_end(key)
             return frame
 
-    def get(self, name, number, size):
+    def get(self, name, number, size, *, prime=False):
         key = self._key(name, number, size)
+        # Before showing the window, let the decoder get a short head start.
+        # Keep a single plan so the workers never abandon the opening pose.
+        count = min(4, self.frame_counts[name] - number) if prime else 1
+        required = [(name, number+i, size) for i in range(count)]
         with self.condition:
             self.plan = key
             self.condition.notify_all()
-            while key not in self.cache:
+            while any(frame not in self.cache for frame in required):
                 if self.error:
                     raise RuntimeError('Animation reader failed') from self.error
                 if self.stopped:
@@ -318,11 +339,10 @@ class FrameStream:
         if self.plan is None:
             return list(self.warm)
         name, start, size = self.plan
-        count = len(self.archive.animations[name]['frames'])
-        # The visible frame has first priority, followed by the transition
-        # frames. The nine active frames plus three warm frames share the cap.
-        return list(dict.fromkeys([self.plan, *self.warm,
-                    *((name, (start+ahead) % count, size) for ahead in range(1, 9))]))
+        count = self.frame_counts[name]
+        # Keep the imminent deadlines ahead of speculative transition reads.
+        active = [(name, (start+i) % count, size) for i in range(9)]
+        return list(dict.fromkeys([*active[:3], *self.warm, *active[3:]]))
 
     def _wake(self, future):
         with self.condition:

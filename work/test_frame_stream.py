@@ -26,6 +26,20 @@ class Archive:
 
 
 class FrameStreamTests(unittest.TestCase):
+    def test_startup_buffers_four_frames_without_advancing_the_plan(self):
+        size = (32, 32)
+        stream = FrameStream(Archive())
+        try:
+            first = stream.get('standing', 0, size, prime=True)
+            self.assertIs(stream.peek('standing', 0, size), first)
+            for i in range(1, 4):
+                self.assertIsNotNone(stream.peek('standing', i, size))
+            self.assertEqual(stream.plan, ('standing', 0, size))
+            # A short clip or a seek near the last pose must still complete.
+            self.assertIsNotNone(stream.get('standing', 79, size, prime=True))
+        finally:
+            stream.close()
+
     def test_plan_switch_skips_old_reads_waiting_for_the_native_decoder(self):
         entered,release=threading.Event(),threading.Event()
         class SerializedArchive(Archive):
@@ -137,6 +151,27 @@ class FrameStreamTests(unittest.TestCase):
                 self.assertEqual(stream.get(*key)['pixels'][0],2)
         finally:
             release.set()
+            stream.close()
+
+    def test_cold_realtime_read_returns_immediately_and_wraps_at_visible_frame_count(self):
+        gate = threading.Event()
+
+        class ColdArchive(Archive):
+            def read(self,*args):
+                if not gate.wait(2):
+                    raise TimeoutError('UI blocked on a decoder')
+                return super().read(*args)
+
+        stream = FrameStream(ColdArchive(), {'standing': {'frames': range(79)}})
+        key = ('standing', 78, (32,32))
+        try:
+            self.assertIsNone(stream.try_get(*key))
+            self.assertEqual([n for _,n,_ in stream._desired()][:3], [78,0,1])
+            gate.set()
+            wait_until(lambda: stream.try_get(*key) is not None)
+            self.assertEqual(stream.try_get(*key)['size'], (32,32))
+        finally:
+            gate.set()
             stream.close()
 
     def test_worker_failure_reaches_waiter_and_nonblocking_peek(self):

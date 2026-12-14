@@ -7,7 +7,7 @@ from types import SimpleNamespace
 sys.path.insert(0,str(Path(__file__).resolve().parent.parent/'src'))
 from citlali_pet.animation.drag_motion import blend_frames
 from citlali_pet.animation.shake_motion import StompMotion
-from citlali_pet.animation.playback import Playback
+from citlali_pet.animation.playback import Playback, presentation_timeline
 from citlali_pet import app
 
 
@@ -20,9 +20,36 @@ class TransitionTests(unittest.TestCase):
             self.assertIn(result['offset'],(base['offset'],frame['offset']))
             self.assertEqual(result['size'],(1,1))
             self.assertEqual(len(result['pixels']),4)
+            self.assertGreater(result['pixels'][3], 50, 'Pose flashed transparent at midpoint')
             self.assertTrue(all(c<=result['pixels'][3] for c in result['pixels'][:3]))
         self.assertIs(blend_frames(base,frame,(10,10),0),base)
         self.assertIs(blend_frames(base,frame,(10,10),1),frame)
+
+    def test_shared_pose_is_presented_once_and_duration_is_preserved(self):
+        recording = {'frames': [{'ms': ms} for ms in (17,16,17,17,16,17)], 'duration': .1}
+        for name in ('standing','reading','drinking','dragging','stomping','walking_left','walking_right'):
+            timeline = presentation_timeline(name, recording)
+            count = 5 if name in ('standing','reading','drinking') else 6
+            self.assertEqual(len(timeline['frames']), count)
+            self.assertEqual(timeline['endpoints'][-1], .1)
+            for i, t in enumerate(timeline['endpoints'], 1):
+                self.assertAlmostEqual(t, .1*i/count)
+        self.assertEqual(len(recording['frames']), 6)
+        irregular = {'frames': [{'ms': 17}, {'ms': 50}], 'duration': .067}
+        self.assertIs(presentation_timeline('reading', irregular), irregular)
+
+    def test_drag_return_preloads_distinct_frames_across_the_queued_cut(self):
+        pet = app.DesktopPet.__new__(app.DesktopPet)
+        pet.width, pet.height, pet.paused = 560, 480, False
+        pet.stomp_motion = StompMotion()
+        pet.animations = {name: presentation_timeline(name, {'frames': [{'ms': 17}]*count, 'duration': d})
+                          for name, count, d in [('standing',153,2.549),('reading',816,13.599)]}
+        pet.clock = Playback({name: a['duration'] for name,a in pet.animations.items()})
+        pet.clock.position = 2.54
+        pet.clock.request('reading')
+        self.assertEqual([k[:2] for k in pet.return_keys(0)],
+                         [('standing',151), ('reading',0), ('reading',1)])
+        self.assertEqual(pet.clock.position, 2.54)
 
     def test_stomp_entry_uses_the_same_single_pose_transition(self):
         base={'pixels':bytes([50,30,20,255]),'offset':(1,1),'size':(1,1)}

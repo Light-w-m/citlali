@@ -40,24 +40,33 @@ def summarize(raw):
     return report
 
 
+def transitions(raw):
+    """Count the exact frame interval across a change in the drawn action."""
+    draws = raw['draws']
+    return [{'from': left[0], 'to': right[0], 'gap_ms': round(1000*(right[2]-left[2]), 3)}
+            for left, right in zip(draws, draws[1:]) if left[0] != right[0]]
+
+
 def measure(exe, output, cases):
     output.mkdir(parents=True,exist_ok=True)
     env = os.environ.copy()
     env['TEMP'] = env['TMP'] = r'D:\AI\DeepSeek\tmp'
-    reports = {}
+    reports, switches = {}, {}
     specs = {'main':(54,[],'playback-qa.json'),
              'drag':(9,['--qa-drag'],'drag-playback-qa.json'),
              'stomp':(8,['--qa-stomp'],'stomp-playback-qa.json'),
              'walk':(10,['--qa-walk'],'walk-playback-qa.json')}
     for name in cases:
         seconds,flags,filename = specs[name]
-        subprocess.run([str(exe),'--qa-seconds',str(seconds),'--qa-scale','1.3',*flags],
+        subprocess.run([str(exe),'--qa-passive', '--qa-seconds',str(seconds),'--qa-scale','1.3',*flags],
                        cwd=exe.parent,env=env,check=True,timeout=seconds+30)
         path = exe.parent/'work'/filename
         raw = json.loads(path.read_text(encoding='utf-8'))
         (output/filename).write_text(json.dumps(raw),encoding='utf-8')
         reports[name] = summarize(raw)
+        switches[name] = transitions(raw)
         print(json.dumps({name:reports[name]}),flush=True)
+    (output/'transitions.json').write_text(json.dumps(switches,indent=2)+'\n',encoding='utf-8')
     (output/'summary.json').write_text(json.dumps(reports,indent=2)+'\n',encoding='utf-8')
 
 

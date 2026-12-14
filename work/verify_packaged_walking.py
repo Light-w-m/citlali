@@ -27,7 +27,7 @@ for name,expected in metadata['files'].items():
     assert pack['source_files']['assets/walking/'+name] == expected
 samples=[]
 for scale in (.7,1.3):
-    subprocess.run([str(exe),'--qa-seconds','16','--qa-walk','--qa-scale',str(scale)],
+    subprocess.run([str(exe),'--qa-passive', '--qa-seconds','16','--qa-walk','--qa-scale',str(scale)],
                    cwd=exe.parent,check=True,timeout=55)
     raw=json.loads((exe.parent/'work/walk-playback-qa.json').read_text(encoding='utf-8'))
     draws=raw['draws'];walking=[r for r in draws if r[0].startswith('walking_')]

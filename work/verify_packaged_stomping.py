@@ -27,7 +27,7 @@ samples=[]
 expected_duration=metadata['duration_ms']/1000
 expected_frames=metadata['output_frames']
 for scale in (.6,1.0,1.3):
-    subprocess.run([str(executable), '--qa-seconds', str(2.5+expected_duration), '--qa-stomp', '--qa-scale', str(scale)],
+    subprocess.run([str(executable), '--qa-passive', '--qa-seconds', str(2.5+expected_duration), '--qa-stomp', '--qa-scale', str(scale)],
                    cwd=executable.parent, check=True, timeout=90)
     raw = json.loads((executable.parent/'work'/'stomp-playback-qa.json').read_text(encoding='utf-8'))
     draws=raw['draws']

@@ -1,5 +1,22 @@
 """Media clock that switches only at a recorded standing boundary."""
 
+def presentation_timeline(name, recording):
+    """Use even deadlines for the 60 Hz recordings, independent of ms rounding.
+
+    Main clips end on a copy of the shared first pose. Keep that endpoint
+    in the archive for editing, but present it once across each loop/cut.
+    Preserve the original duration for voice and rotation scheduling.
+    """
+    frames = recording['frames']
+    if len(frames) < 2 or any(f['ms'] not in (16, 17) for f in frames):
+        return recording
+    if name in ('standing', 'drinking', 'reading'):
+        frames = frames[:-1]
+    duration = recording['duration']
+    endpoints = [i*duration/len(frames) for i in range(1, len(frames))]
+    return dict(recording, frames=frames, endpoints=[*endpoints, duration])
+
+
 class Playback:
     STANDING_HOLD = 30.0
     PLAYLIST = [('standing',STANDING_HOLD),('drinking',None),('standing',STANDING_HOLD),('reading',None)]

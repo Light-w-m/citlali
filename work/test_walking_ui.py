@@ -46,7 +46,11 @@ try:
         elif event=='double_click':pet.window_proc(pet.hwnd,0x0203,1,0)
         elif event=='right_click':
             # Real popup is nonmodal; hide only this QA window immediately.
-            pet.menu();app.user.ShowWindow(pet.popup.hwnd,0);pet.popup.close()
+            pet.menu()
+            popup = pet.popup
+            app.user.ShowWindow(popup.hwnd,0)
+            # Hiding the menu may synchronously dismiss it on focus loss.
+            popup.close()
         elif event=='resize':pet.resize(.7)
         elif event=='pause':pet.menu_command(20)
         else:pet.switch('drinking')

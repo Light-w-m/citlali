@@ -4,8 +4,8 @@
     "duration_ms": 2549,
     "fps": 60.02353864260494,
     "seam_difference": 0.0,
-    "max_frame_difference": 0.72001051902771,
-    "median_frame_difference": 0.3175376355648041,
+    "max_frame_difference": 0.7102565765380859,
+    "median_frame_difference": 0.27369797229766846,
     "shared_standing_boundary": true
   },
   "reading": {
@@ -13,8 +13,8 @@
     "duration_ms": 13599,
     "fps": 60.0044120891242,
     "seam_difference": 0.0,
-    "max_frame_difference": 15.281167030334473,
-    "median_frame_difference": 0.6168114542961121,
+    "max_frame_difference": 11.331737518310547,
+    "median_frame_difference": 1.3103463649749756,
     "shared_standing_boundary": true
   },
   "drinking": {
@@ -22,8 +22,8 @@
     "duration_ms": 15749,
     "fps": 60.00380976569941,
     "seam_difference": 0.0,
-    "max_frame_difference": 14.16417407989502,
-    "median_frame_difference": 0.726296603679657,
+    "max_frame_difference": 6.242203712463379,
+    "median_frame_difference": 0.7864885330200195,
     "shared_standing_boundary": true
   }
 }

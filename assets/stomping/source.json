@@ -797,12 +797,12 @@
   },
   "files": {
     "pet-frames.bin": {
-      "bytes": 94891811,
-      "sha256": "d2ad0597f3c3ae98a0e357038bd3a6a8c453a6d005063271ab42e384953fcaee"
+      "bytes": 94846470,
+      "sha256": "84212b360ddb7cafafc4be35de07eda30d95562877a3298a73a26f72de9fc52a"
     },
     "pet-frames.json": {
-      "bytes": 28177,
-      "sha256": "519ab05fbd79923593ed8e4087cf4923da216c6b78973b69f998aa78b90f7a2b"
+      "bytes": 28169,
+      "sha256": "da95c16b89cb5c9a659fdba93daad7de0715faf77e81bd672aa8ea7b500f5170"
     }
   },
   "handoff_repair": {
@@ -1755,5 +1755,10 @@
     ],
     "removed_pixels": 3983,
     "recipe": "work/sync_stomp_standing_blue.py"
+  },
+  "motion_cadence": {
+    "script": "work/smooth_motion.py",
+    "source_sha256": "d2ad0597f3c3ae98a0e357038bd3a6a8c453a6d005063271ab42e384953fcaee",
+    "method": "Redistribute settled poses over the frozen tail, retaining the full filmed recovery and idle endpoint."
   }
 }

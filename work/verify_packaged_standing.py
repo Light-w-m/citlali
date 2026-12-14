@@ -20,7 +20,7 @@ for name,expected in checksums.items():assert pack['source_files']['assets/'+nam
 assert len(pack['animations']['standing']['frames'])==153
 samples=[]
 for scale in (1,1.3):
-    subprocess.run([str(exe),'--qa-seconds','13','--qa-standing','--qa-scale',str(scale)],
+    subprocess.run([str(exe),'--qa-passive', '--qa-seconds','13','--qa-standing','--qa-scale',str(scale)],
                    cwd=exe.parent,check=True,timeout=45)
     raw=json.loads((exe.parent/'work/standing-playback-qa.json').read_text())
     draws=raw['draws'];assert {r[0] for r in draws}=={'standing'}

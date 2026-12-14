@@ -22,9 +22,10 @@ for name,expected in metadata['files'].items():
     assert hashlib.sha256((folder/name).read_bytes()).hexdigest() == expected['sha256']
 archive = FrameArchive(folder/'pet-frames.json')
 animation = archive.animations['dragging']
-assert len(animation['frames']) == 186 and abs(animation['duration']-3.1) < 1e-8
+assert len(animation['frames']) == metadata['output_frames'] == 176
+assert abs(animation['duration']-metadata['duration_ms']/1000) < 1e-8
 assert {f['ms'] for f in animation['frames']} == {16,17}
-for index in range(186):
+for index in range(len(animation['frames'])):
     frame = archive.read('dragging',index,(560,480))
     pixels = np.frombuffer(frame['pixels'],dtype='uint8').reshape(-1,4)
     assert np.all(pixels[:,:3] <= pixels[:,3:4]), 'Transparent edge is not premultiplied'
@@ -125,7 +126,7 @@ try:
     except IndexError:
         pass
     assert app.user.SendMessageW(pet.hwnd,0x0084,0,(pet.x | (pet.y << 16))) == -1
-    report = {'all_186_frames_and_checksums':True,'transparent_premultiplied_edges_and_margins':True,
+    report = {'all_176_frames_and_checksums':True,'transparent_premultiplied_edges_and_margins':True,
               'native_drag_starts_gif':True,'previous_action_phase_held_and_resumed':True,
               'single_pose_release_and_fast_regrab':True,'resize_during_drag':True,
               'drag_animation_while_main_paused':True,'capture_loss_fades_back':True,
