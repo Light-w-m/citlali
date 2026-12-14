@@ -1,11 +1,13 @@
 """A non-modal layered context card; the pet keeps playing while it is open."""
+
 import ctypes as C
-from ctypes import wintypes as W
-from concurrent.futures import ThreadPoolExecutor
 import logging
+from concurrent.futures import ThreadPoolExecutor
+from ctypes import wintypes as W
 
 from PIL import Image, ImageChops
-from .menu_view import COMMANDS, HEIGHT, HITS, WIDTH, font, render_menu
+
+from .menu_view import COMMANDS, HEIGHT, HITS, WIDTH, font, hit_test, render_menu
 
 _RENDERER = ThreadPoolExecutor(max_workers=1, thread_name_prefix='PetMenuPaint')
 
@@ -26,8 +28,15 @@ def monitor_work_area(api, x, y):
 
 def rgba_pixels(image):
     r, g, b, alpha = image.split()
-    return Image.merge('RGBA', (ImageChops.multiply(r, alpha), ImageChops.multiply(g, alpha),
-                               ImageChops.multiply(b, alpha), alpha)).tobytes('raw', 'BGRA')
+    return Image.merge(
+        'RGBA',
+        (
+            ImageChops.multiply(r, alpha),
+            ImageChops.multiply(g, alpha),
+            ImageChops.multiply(b, alpha),
+            alpha,
+        ),
+    ).tobytes('raw', 'BGRA')
 
 
 def menu_pixels(state, hover, dpi):
@@ -38,10 +47,12 @@ def place_beside(bounds, size, work, gap):
     """Keep the whole popup outside the pet's stable animation silhouette."""
     left, top, right, bottom = bounds
     width, height = size
-    x = right+gap if right+gap+width <= work.right-4 else left-gap-width
-    y = (top+bottom-height)//2
-    return (max(work.left+4, min(x, work.right-width-4)),
-            max(work.top+4, min(y, work.bottom-height-4)))
+    x = right + gap if right + gap + width <= work.right - 4 else left - gap - width
+    y = (top + bottom - height) // 2
+    return (
+        max(work.left + 4, min(x, work.right - width - 4)),
+        max(work.top + 4, min(y, work.bottom - height - 4)),
+    )
 
 
 class PinkMenu:
@@ -65,18 +76,20 @@ class PinkMenu:
         self.paint_dirty = False
 
     def state(self):
-        return {'auto': self.owner.auto, 'requested': self.owner.clock.requested,
-                'pending': self.owner.clock.pending, 'paused': self.owner.paused, 'scale': self.owner.scale,
-                'walking': self.owner.walking.active}
+        return {
+            'auto': self.owner.auto,
+            'requested': self.owner.clock.requested,
+            'pending': self.owner.clock.pending,
+            'paused': self.owner.paused,
+            'scale': self.owner.scale,
+            'walking': self.owner.walking.active,
+        }
 
     def dimensions(self):
-        return round(self.logical_width*self.dpi), round(self.logical_height*self.dpi)
+        return round(self.logical_width * self.dpi), round(self.logical_height * self.dpi)
 
     def hit_test(self, x, y):
-        for command, (left, top, right, bottom) in self.hits.items():
-            if left <= x < right and top <= y < bottom:
-                return command
-        return None
+        return hit_test(x, y, self.hits)
 
     def render_pixels(self, state, hover, dpi):
         return menu_pixels(state, hover, dpi)
@@ -84,10 +97,14 @@ class PinkMenu:
     def position(self, x, y):
         if not self.beside_pet:
             work = monitor_work_area(self.api, x, y)
-            return (max(work.left, min(x-12, work.right-self.width)),
-                    max(work.top, min(y-10, work.bottom-self.height)))
+            return (
+                max(work.left, min(x - 12, work.right - self.width)),
+                max(work.top, min(y - 10, work.bottom - self.height)),
+            )
         bounds = self.owner.popup_bounds()
-        work = monitor_work_area(self.api, (bounds[0]+bounds[2])//2, (bounds[1]+bounds[3])//2)
+        work = monitor_work_area(
+            self.api, (bounds[0] + bounds[2]) // 2, (bounds[1] + bounds[3]) // 2
+        )
         return place_beside(bounds, (self.width, self.height), work, self.gap)
 
     def follow(self):
@@ -106,28 +123,54 @@ class PinkMenu:
         a.signature(a.user, 'SetFocus', W.HWND, W.HWND)
         a.signature(a.user, 'GetKeyState', C.c_short, C.c_int)
         a.signature(a.user, 'PostMessageW', W.BOOL, W.HWND, W.UINT, a.WPARAM, a.LPARAM)
+
         class TRACKMOUSEEVENT(C.Structure):
-            _fields_ = [('cbSize', W.DWORD), ('flags', W.DWORD), ('hwnd', W.HWND), ('hoverTime', W.DWORD)]
+            _fields_ = [
+                ('cbSize', W.DWORD),
+                ('flags', W.DWORD),
+                ('hwnd', W.HWND),
+                ('hoverTime', W.DWORD),
+            ]
+
         self.TRACKMOUSEEVENT = TRACKMOUSEEVENT
         a.signature(a.user, 'TrackMouseEvent', W.BOOL, C.POINTER(TRACKMOUSEEVENT))
-        self.dpi = max(1, a.user.GetDpiForWindow(self.owner.hwnd)/96)
+        self.dpi = max(1, a.user.GetDpiForWindow(self.owner.hwnd) / 96)
         self.width, self.height = self.dimensions()
-        self.gap = max(6, round(8*self.dpi))
+        self.gap = max(6, round(8 * self.dpi))
         if self.beside_pet:
             bounds = self.owner.popup_bounds()
-            work = monitor_work_area(a, (bounds[0]+bounds[2])//2, (bounds[1]+bounds[3])//2)
+            work = monitor_work_area(a, (bounds[0] + bounds[2]) // 2, (bounds[1] + bounds[3]) // 2)
             # Leave room for every pose while the non-modal menu stays open.
             # On a narrow screen, fit the menu to the larger free side.
-            space = min(max(self.owner.popup_bounds(name)[0]-work.left,
-                            work.right-self.owner.popup_bounds(name)[2])-self.gap-4
-                        for name in self.owner.animations)
-            fit = min(1, max(1, space)/self.width, max(1, work.bottom-work.top-8)/self.height)
+            space = min(
+                max(
+                    self.owner.popup_bounds(name)[0] - work.left,
+                    work.right - self.owner.popup_bounds(name)[2],
+                )
+                - self.gap
+                - 4
+                for name in self.owner.animations
+            )
+            fit = min(
+                1, max(1, space) / self.width, max(1, work.bottom - work.top - 8) / self.height
+            )
             self.dpi *= fit
             self.width, self.height = self.dimensions()
         self.x, self.y = self.position(x, y)
-        self.hwnd = a.user.CreateWindowExW(0x00080000 | 0x00000008 | 0x00000080 | self.extra_style,
-            'CitlaliDesktopPetWindow_20261014', self.title, 0x80000000,
-            self.x, self.y, self.width, self.height, self.owner.hwnd, None, self.owner.instance, None)
+        self.hwnd = a.user.CreateWindowExW(
+            0x00080000 | 0x00000008 | 0x00000080 | self.extra_style,
+            a.WINDOW_CLASS,
+            self.title,
+            0x80000000,
+            self.x,
+            self.y,
+            self.width,
+            self.height,
+            self.owner.hwnd,
+            None,
+            self.owner.instance,
+            None,
+        )
         if not self.hwnd:
             raise C.WinError(C.get_last_error())
         self.dc = a.gdi.CreateCompatibleDC(None)
@@ -157,7 +200,9 @@ class PinkMenu:
         if self.closing or self.paint_future is not None or not self.paint_dirty:
             return
         self.paint_dirty = False
-        self.paint_future = _RENDERER.submit(self.render_pixels, self.last_state.copy(), self.hover, self.dpi)
+        self.paint_future = _RENDERER.submit(
+            self.render_pixels, self.last_state.copy(), self.hover, self.dpi
+        )
         self.paint_future.add_done_callback(self.paint_ready)
 
     def paint_ready(self, future):
@@ -175,9 +220,22 @@ class PinkMenu:
             self.start_paint()
             return
         C.memmove(self.bits, pixels, len(pixels))
-        point, size, origin = a.POINT(self.x, self.y), a.SIZE(self.width, self.height), a.POINT(0, 0)
-        if not a.user.UpdateLayeredWindow(self.hwnd, None, C.byref(point), C.byref(size), self.dc,
-                                         C.byref(origin), 0, C.byref(self.owner.blend), 2):
+        point, size, origin = (
+            a.POINT(self.x, self.y),
+            a.SIZE(self.width, self.height),
+            a.POINT(0, 0),
+        )
+        if not a.user.UpdateLayeredWindow(
+            self.hwnd,
+            None,
+            C.byref(point),
+            C.byref(size),
+            self.dc,
+            C.byref(origin),
+            0,
+            C.byref(self.owner.blend),
+            2,
+        ):
             raise C.WinError(C.get_last_error())
 
     def refresh(self):
@@ -208,7 +266,7 @@ class PinkMenu:
             self.owner.popup = None
 
     def invoke(self, command):
-        origin = (self.x+12, self.y+10)
+        origin = (self.x + 12, self.y + 10)
         self.close()
         self.owner.menu_command(command, origin)
 
@@ -219,7 +277,7 @@ class PinkMenu:
             return 0
         if message in (0x0002, 0x0082):  # The pet's window owns WM_QUIT.
             return 0
-        if message == 0x0006 and (wparam & 0xffff) == 0:  # WA_INACTIVE
+        if message == 0x0006 and (wparam & 0xFFFF) == 0:  # WA_INACTIVE
             self.close()
             return 0
         if message == 0x0010:
@@ -233,8 +291,8 @@ class PinkMenu:
                 self.paint()
             return 0
         if message in (0x0200, 0x0201, 0x0202, 0x0203, 0x0205):
-            x = C.c_short(lparam & 0xffff).value / self.dpi
-            y = C.c_short((lparam >> 16) & 0xffff).value / self.dpi
+            x = C.c_short(lparam & 0xFFFF).value / self.dpi
+            y = C.c_short((lparam >> 16) & 0xFFFF).value / self.dpi
             command = self.hit_test(x, y)
             if message == 0x0200:
                 self.keyboard = False
@@ -267,9 +325,17 @@ class PinkMenu:
                 elif wparam == 35:
                     self.hover = self.commands[-1]
                 else:
-                    step = -1 if wparam in (37, 38) or (wparam == 9 and a.user.GetKeyState(16) & 0x8000) else 1
-                    index = self.commands.index(self.hover) if self.hover in self.commands else (-1 if step > 0 else 0)
-                    self.hover = self.commands[(index+step) % len(self.commands)]
+                    step = (
+                        -1
+                        if wparam in (37, 38) or (wparam == 9 and a.user.GetKeyState(16) & 0x8000)
+                        else 1
+                    )
+                    index = (
+                        self.commands.index(self.hover)
+                        if self.hover in self.commands
+                        else (-1 if step > 0 else 0)
+                    )
+                    self.hover = self.commands[(index + step) % len(self.commands)]
                 self.paint()
             return 0
         return a.user.DefWindowProcW(hwnd, message, wparam, lparam)

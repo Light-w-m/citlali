@@ -4,6 +4,8 @@
 
 # Generated builds, caches, local settings and logs.
 __pycache__/
+.ruff_cache/
+.venv/
 *.py[cod]
 *.egg-info/
 /build/

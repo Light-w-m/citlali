@@ -1,11 +1,13 @@
 """Explicitly restore only the five Chinese recordings used by the stomp reaction."""
-from concurrent.futures import ThreadPoolExecutor
+
 import hashlib
 import json
-from pathlib import Path
 import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from urllib.request import Request, urlopen
 
+from checksums import digest
 from prepare_voices import prepare
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -21,37 +23,43 @@ RECORDINGS = {
 
 
 def restore(root=ROOT):
-    folder = root/'local-media'/'citlali-voices-zh-cn'
-    manifest = json.loads((folder/'manifest.json').read_text(encoding='utf-8'))
-    records = {r['id']: r for r in manifest['records']+manifest.get('excluded_records', [])}
+    folder = root / 'local-media' / 'citlali-voices-zh-cn'
+    manifest = json.loads((folder / 'manifest.json').read_text(encoding='utf-8'))
+    records = {r['id']: r for r in manifest['records'] + manifest.get('excluded_records', [])}
 
     def download(identifier):
         record = records[identifier]
         assert record['language'] == 'zh-CN'
-        target = (folder/record['file']).resolve()
+        target = (folder / record['file']).resolve()
         if not target.is_relative_to(folder.resolve()):
             raise ValueError('Voice path escapes its folder')
         expected = RECORDINGS[identifier]
         if target.is_file():
-            assert hashlib.sha256(target.read_bytes()).hexdigest() == expected
+            assert digest(target) == expected
             return
         assert record['source_url'].startswith('https://patchwiki.biligame.com/')
         for attempt in range(3):
             try:
-                request = Request(record['source_url'], headers={
-                    'User-Agent': 'Mozilla/5.0', 'Referer': PAGE, 'Accept-Encoding': 'identity'})
+                request = Request(
+                    record['source_url'],
+                    headers={
+                        'User-Agent': 'Mozilla/5.0',
+                        'Referer': PAGE,
+                        'Accept-Encoding': 'identity',
+                    },
+                )
                 with urlopen(request, timeout=45) as response:
-                    payload = response.read(2*1024*1024)
+                    payload = response.read(2 * 1024 * 1024)
                 assert payload.startswith(b'OggS'), 'Expected the original Ogg recording'
                 assert hashlib.sha256(payload).hexdigest() == expected, 'Original recording changed'
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(payload)
-                print(f"Restored {identifier}: {record['title']}", flush=True)
+                print(f'Restored {identifier}: {record["title"]}', flush=True)
                 return
             except Exception:
                 if attempt == 2:
                     raise
-                time.sleep(attempt+1)
+                time.sleep(attempt + 1)
 
     with ThreadPoolExecutor(max_workers=3) as pool:
         list(pool.map(download, RECORDINGS))

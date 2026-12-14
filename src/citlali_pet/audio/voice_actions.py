@@ -1,13 +1,13 @@
 """Schedule paired drinking speech and occasional standing chatter."""
+
 import random
 
 
 class VoiceActions:
-    IDLE_TITLES = ('闲聊·小说','闲聊·出神')
+    IDLE_TITLES = ('闲聊·小说', '闲聊·出神')
     DRINK_TITLE = '闲聊·喝酒'
-    DRINK_DELAY = .5
-    STOMP_TITLES = ('元素爆发·其一', '元素爆发·其二', '元素爆发·其三',
-                    '重受击·其一', '重受击·其二')
+    DRINK_DELAY = 0.5
+    STOMP_TITLES = ('元素爆发·其一', '元素爆发·其二', '元素爆发·其三', '重受击·其一', '重受击·其二')
 
     def __init__(self, rng=None):
         self.rng = rng or random.Random()
@@ -21,7 +21,7 @@ class VoiceActions:
         self.drink_pending = False
 
     def delay(self):
-        return self.rng.uniform(8,12) if self.automatic else self.rng.uniform(45,90)
+        return self.rng.uniform(8, 12) if self.automatic else self.rng.uniform(45, 90)
 
     def stomp(self, available, *, enabled=True, busy=False):
         """One random line at visible reaction start; skip missing recordings."""
@@ -41,12 +41,23 @@ class VoiceActions:
         if cancel_drinking:
             self.drink_pending = False
 
-    def advance(self, seconds, pose, cycle, *, position, enabled=True, busy=False, paused=False, automatic=False):
+    def advance(
+        self,
+        seconds,
+        pose,
+        cycle,
+        *,
+        position,
+        enabled=True,
+        busy=False,
+        paused=False,
+        automatic=False,
+    ):
         changed = pose != self.pose
         new_cycle = cycle != self.cycle
         mode_changed = automatic != self.automatic
         self.automatic = automatic
-        self.pose, self.cycle = pose,cycle
+        self.pose, self.cycle = pose, cycle
         if changed or new_cycle:
             self.drink_pending = False
         if changed or mode_changed:
@@ -61,7 +72,7 @@ class VoiceActions:
             if new_cycle:
                 self.drink_pending = True
             # Use media position so pausing does not consume the half-second delay.
-            if self.drink_pending and position+1e-9 >= self.DRINK_DELAY:
+            if self.drink_pending and position + 1e-9 >= self.DRINK_DELAY:
                 self.drink_pending = False
                 return self.DRINK_TITLE
             return None
@@ -71,7 +82,7 @@ class VoiceActions:
         # per short native idle loop. Manual standing keeps its longer delay.
         if automatic and self.auto_idle_done:
             return None
-        self.remaining -= min(max(0,seconds),1.0)
+        self.remaining -= min(max(0, seconds), 1.0)
         if self.remaining > 0:
             return None
         self.defer()

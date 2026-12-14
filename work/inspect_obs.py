@@ -1,9 +1,13 @@
 from pathlib import Path
+
 import cv2
 from PIL import Image, ImageDraw
 
 root = Path(__file__).resolve().parent
-videos = [Path(r'E:\OBS\video\2026-10-14 21-04-10.mp4'), Path(r'E:\OBS\video\2026-10-14 21-04-51.mp4')]
+videos = [
+    Path(r'E:\OBS\video\2026-10-14 21-04-10.mp4'),
+    Path(r'E:\OBS\video\2026-10-14 21-04-51.mp4'),
+]
 for number, path in enumerate(videos, 1):
     cap = cv2.VideoCapture(str(path))
     sheet = Image.new('RGB', (1280, 1128), '#222222')

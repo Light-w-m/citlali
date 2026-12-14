@@ -1,0 +1,172 @@
+"""Shared Win32 types and DLL bindings used by the pet and its child windows."""
+
+import ctypes as C
+from ctypes import wintypes as W
+
+WINDOW_CLASS = 'CitlaliDesktopPetWindow_20261014'
+WINDOW_TITLE = 'Citlali Desktop Pet — 茜特菈莉'
+WM_OPEN_CHAT = 0x8046
+
+user = C.WinDLL('user32', use_last_error=True)
+gdi = C.WinDLL('gdi32', use_last_error=True)
+kernel = C.WinDLL('kernel32', use_last_error=True)
+winmm = C.WinDLL('winmm', use_last_error=True)
+LRESULT = C.c_ssize_t
+WPARAM = C.c_size_t
+LPARAM = C.c_ssize_t
+WNDPROC = C.WINFUNCTYPE(LRESULT, W.HWND, W.UINT, WPARAM, LPARAM)
+
+
+class POINT(C.Structure):
+    _fields_ = [('x', W.LONG), ('y', W.LONG)]
+
+
+class SIZE(C.Structure):
+    _fields_ = [('cx', W.LONG), ('cy', W.LONG)]
+
+
+class BLEND(C.Structure):
+    _fields_ = [
+        ('BlendOp', W.BYTE),
+        ('BlendFlags', W.BYTE),
+        ('SourceConstantAlpha', W.BYTE),
+        ('AlphaFormat', W.BYTE),
+    ]
+
+
+class BITMAPINFOHEADER(C.Structure):
+    _fields_ = [
+        ('biSize', W.DWORD),
+        ('biWidth', W.LONG),
+        ('biHeight', W.LONG),
+        ('biPlanes', W.WORD),
+        ('biBitCount', W.WORD),
+        ('biCompression', W.DWORD),
+        ('biSizeImage', W.DWORD),
+        ('biXPelsPerMeter', W.LONG),
+        ('biYPelsPerMeter', W.LONG),
+        ('biClrUsed', W.DWORD),
+        ('biClrImportant', W.DWORD),
+    ]
+
+
+class BITMAPINFO(C.Structure):
+    _fields_ = [('bmiHeader', BITMAPINFOHEADER), ('bmiColors', W.DWORD * 3)]
+
+
+class WNDCLASS(C.Structure):
+    _fields_ = [
+        ('style', W.UINT),
+        ('lpfnWndProc', WNDPROC),
+        ('cbClsExtra', C.c_int),
+        ('cbWndExtra', C.c_int),
+        ('hInstance', W.HINSTANCE),
+        ('hIcon', W.HICON),
+        ('hCursor', W.HANDLE),
+        ('hbrBackground', W.HANDLE),
+        ('lpszMenuName', W.LPCWSTR),
+        ('lpszClassName', W.LPCWSTR),
+    ]
+
+
+def signature(lib, name, result, *args):
+    fn = getattr(lib, name)
+    fn.restype = result
+    fn.argtypes = args
+    return fn
+
+
+signature(kernel, 'GetModuleHandleW', W.HMODULE, W.LPCWSTR)
+signature(kernel, 'CreateMutexW', W.HANDLE, C.c_void_p, W.BOOL, W.LPCWSTR)
+signature(kernel, 'CloseHandle', W.BOOL, W.HANDLE)
+signature(winmm, 'timeBeginPeriod', W.UINT, W.UINT)
+signature(winmm, 'timeEndPeriod', W.UINT, W.UINT)
+signature(user, 'RegisterClassW', W.ATOM, C.POINTER(WNDCLASS))
+signature(
+    user,
+    'CreateWindowExW',
+    W.HWND,
+    W.DWORD,
+    W.LPCWSTR,
+    W.LPCWSTR,
+    W.DWORD,
+    C.c_int,
+    C.c_int,
+    C.c_int,
+    C.c_int,
+    W.HWND,
+    W.HANDLE,
+    W.HINSTANCE,
+    C.c_void_p,
+)
+signature(user, 'DefWindowProcW', LRESULT, W.HWND, W.UINT, WPARAM, LPARAM)
+signature(user, 'DestroyWindow', W.BOOL, W.HWND)
+signature(user, 'ShowWindow', W.BOOL, W.HWND, C.c_int)
+signature(user, 'SetTimer', C.c_size_t, W.HWND, C.c_size_t, W.UINT, C.c_void_p)
+signature(user, 'KillTimer', W.BOOL, W.HWND, C.c_size_t)
+signature(user, 'GetMessageW', W.BOOL, C.POINTER(W.MSG), W.HWND, W.UINT, W.UINT)
+signature(user, 'TranslateMessage', W.BOOL, C.POINTER(W.MSG))
+signature(user, 'DispatchMessageW', LRESULT, C.POINTER(W.MSG))
+signature(user, 'PeekMessageW', W.BOOL, C.POINTER(W.MSG), W.HWND, W.UINT, W.UINT, W.UINT)
+signature(
+    user, 'MsgWaitForMultipleObjectsEx', W.DWORD, W.DWORD, C.c_void_p, W.DWORD, W.DWORD, W.DWORD
+)
+signature(user, 'GetDC', W.HDC, W.HWND)
+signature(user, 'ReleaseDC', C.c_int, W.HWND, W.HDC)
+signature(user, 'GetCursorPos', W.BOOL, C.POINTER(POINT))
+signature(user, 'GetWindowRect', W.BOOL, W.HWND, C.POINTER(W.RECT))
+signature(user, 'SetCapture', W.HWND, W.HWND)
+signature(user, 'ReleaseCapture', W.BOOL)
+signature(user, 'SetWindowPos', W.BOOL, W.HWND, W.HWND, C.c_int, C.c_int, C.c_int, C.c_int, W.UINT)
+signature(user, 'SystemParametersInfoW', W.BOOL, W.UINT, W.UINT, C.c_void_p, W.UINT)
+signature(user, 'GetSystemMetrics', C.c_int, C.c_int)
+signature(user, 'SetForegroundWindow', W.BOOL, W.HWND)
+signature(user, 'PostQuitMessage', None, C.c_int)
+signature(user, 'MessageBoxW', C.c_int, W.HWND, W.LPCWSTR, W.LPCWSTR, W.UINT)
+signature(user, 'LoadCursorW', W.HANDLE, W.HINSTANCE, C.c_void_p)
+signature(user, 'LoadImageW', W.HANDLE, W.HINSTANCE, W.LPCWSTR, W.UINT, C.c_int, C.c_int, W.UINT)
+signature(
+    user,
+    'UpdateLayeredWindow',
+    W.BOOL,
+    W.HWND,
+    W.HDC,
+    C.POINTER(POINT),
+    C.POINTER(SIZE),
+    W.HDC,
+    C.POINTER(POINT),
+    W.DWORD,
+    C.POINTER(BLEND),
+    W.DWORD,
+)
+signature(gdi, 'CreateCompatibleDC', W.HDC, W.HDC)
+signature(
+    gdi,
+    'CreateDIBSection',
+    W.HANDLE,
+    W.HDC,
+    C.POINTER(BITMAPINFO),
+    W.UINT,
+    C.POINTER(C.c_void_p),
+    W.HANDLE,
+    W.DWORD,
+)
+signature(gdi, 'SelectObject', W.HANDLE, W.HDC, W.HANDLE)
+signature(gdi, 'DeleteObject', W.BOOL, W.HANDLE)
+signature(gdi, 'DeleteDC', W.BOOL, W.HDC)
+
+
+class PAINTSTRUCT(C.Structure):
+    _fields_ = [
+        ('hdc', W.HDC),
+        ('erase', W.BOOL),
+        ('rect', W.RECT),
+        ('restore', W.BOOL),
+        ('update', W.BOOL),
+        ('reserved', W.BYTE * 32),
+    ]
+
+
+def rgb(value):
+    r, g, b = bytes.fromhex(value.lstrip('#'))
+    return r | g << 8 | b << 16

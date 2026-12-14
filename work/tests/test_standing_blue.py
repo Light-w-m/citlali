@@ -1,4 +1,5 @@
 """Small color/mask regressions for source-confirmed standing matte repair."""
+
 import unittest
 
 import numpy as np
@@ -20,11 +21,13 @@ class StandingBlueTests(unittest.TestCase):
 
     def test_late_star_preserves_warm_skin_and_pale_hair(self):
         frame = np.zeros((720, 840, 4), dtype='uint8')
-        colors = {(515, 296): [195, 177, 180, 255],
-                  (515, 297): [231, 216, 213, 255],
-                  (522, 292): [215, 213, 248, 239],
-                  (522, 291): [195, 194, 235, 239],
-                  (521, 292): [196, 196, 251, 255]}
+        colors = {
+            (515, 296): [195, 177, 180, 255],
+            (515, 297): [231, 216, 213, 255],
+            (522, 292): [215, 213, 248, 239],
+            (522, 291): [195, 194, 235, 239],
+            (521, 292): [196, 196, 251, 255],
+        }
         for (x, y), color in colors.items():
             frame[y, x] = color
         mask = standing_blue_mask(frame, 37)
@@ -36,9 +39,11 @@ class StandingBlueTests(unittest.TestCase):
 
     def test_actual_eyes_and_pale_hair_are_unchanged(self):
         frame = np.zeros((720, 840, 4), dtype='uint8')
-        points = {(447, 234): [30, 180, 220, 255],  # Chest/face outside mask.
-                  (515, 247): [161, 150, 186, 242],
-                  (516, 273): [119, 112, 165, 252]}
+        points = {
+            (447, 234): [30, 180, 220, 255],  # Chest/face outside mask.
+            (515, 247): [161, 150, 186, 242],
+            (516, 273): [119, 112, 165, 252],
+        }
         for (x, y), color in points.items():
             frame[y, x] = color
         original = Image.fromarray(frame)

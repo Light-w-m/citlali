@@ -1,18 +1,23 @@
 """Bounded, asynchronous playback of lossless animation packs."""
+
 from __future__ import annotations
 
-from collections import OrderedDict
-from concurrent.futures import ThreadPoolExecutor
-import json
 import io
+import json
 import math
-from pathlib import Path
 import threading
 import zlib
+from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 # Register the required decoder directly; opening the first WebP must not load
 # every unrelated Pillow format (and their native libraries) into the pet.
-from PIL import Image, ImageChops, WebPImagePlugin
+from PIL import (
+    Image,
+    ImageChops,
+    WebPImagePlugin,  # noqa: F401
+)
 
 
 class _ObsoleteFrame(Exception):
@@ -37,8 +42,9 @@ def pack_frame(rgba):
         raise ValueError('Empty animation frame')
     tile = rgba.crop(bbox)
     r, g, b, a = tile.split()
-    pixels = Image.merge('RGBA', (ImageChops.multiply(r, a), ImageChops.multiply(g, a),
-                                  ImageChops.multiply(b, a), a)).tobytes('raw', 'BGRA')
+    pixels = Image.merge(
+        'RGBA', (ImageChops.multiply(r, a), ImageChops.multiply(g, a), ImageChops.multiply(b, a), a)
+    ).tobytes('raw', 'BGRA')
     return {'pixels': pixels, 'offset': bbox[:2], 'size': tile.size}
 
 
@@ -50,69 +56,84 @@ def resize_native(pixels, box, canvas, size):
     preserves edge taps; native-size playback needs no resampling at all.
     """
     _check_required()
-    x,y,right,bottom=box
-    tile=Image.frombytes('RGBA',(right-x,bottom-y),pixels)
+    x, y, right, bottom = box
+    tile = Image.frombytes('RGBA', (right - x, bottom - y), pixels)
     if size == canvas:
-        result=pack_frame(tile)
-        result['offset']=(x+result['offset'][0],y+result['offset'][1])
+        result = pack_frame(tile)
+        result['offset'] = (x + result['offset'][0], y + result['offset'][1])
         return result
-    sx,sy=canvas[0]/size[0],canvas[1]/size[1]
-    dx,dy=(size[i]//math.gcd(canvas[i],size[i]) for i in (0,1))
-    left=max(0,math.floor((x/sx-3)/dx)*dx)
-    top=max(0,math.floor((y/sy-3)/dy)*dy)
-    end_x=min(size[0],math.ceil((right/sx+3)/dx)*dx)
-    end_y=min(size[1],math.ceil((bottom/sy+3)/dy)*dy)
-    pad=math.ceil(3*max(sx,sy)+max(dx*sx,dy*sy))+4
-    source=(max(0,x-pad),max(0,y-pad),min(canvas[0],right+pad),min(canvas[1],bottom+pad))
-    padded=Image.new('RGBA',(source[2]-source[0],source[3]-source[1]))
-    padded.paste(tile,(x-source[0],y-source[1]))
-    crop=(round(left*sx)-source[0],round(top*sy)-source[1],
-          round(end_x*sx)-source[0],round(end_y*sy)-source[1])
-    resized=padded.resize((end_x-left,end_y-top),Image.Resampling.LANCZOS,box=crop)
+    sx, sy = canvas[0] / size[0], canvas[1] / size[1]
+    dx, dy = (size[i] // math.gcd(canvas[i], size[i]) for i in (0, 1))
+    left = max(0, math.floor((x / sx - 3) / dx) * dx)
+    top = max(0, math.floor((y / sy - 3) / dy) * dy)
+    end_x = min(size[0], math.ceil((right / sx + 3) / dx) * dx)
+    end_y = min(size[1], math.ceil((bottom / sy + 3) / dy) * dy)
+    pad = math.ceil(3 * max(sx, sy) + max(dx * sx, dy * sy)) + 4
+    source = (
+        max(0, x - pad),
+        max(0, y - pad),
+        min(canvas[0], right + pad),
+        min(canvas[1], bottom + pad),
+    )
+    padded = Image.new('RGBA', (source[2] - source[0], source[3] - source[1]))
+    padded.paste(tile, (x - source[0], y - source[1]))
+    crop = (
+        round(left * sx) - source[0],
+        round(top * sy) - source[1],
+        round(end_x * sx) - source[0],
+        round(end_y * sy) - source[1],
+    )
+    resized = padded.resize((end_x - left, end_y - top), Image.Resampling.LANCZOS, box=crop)
     _check_required()
-    result=pack_frame(resized)
-    result['offset']=(left+result['offset'][0],top+result['offset'][1])
+    result = pack_frame(resized)
+    result['offset'] = (left + result['offset'][0], top + result['offset'][1])
     return result
 
 
 class PreparedLoopCache:
     """A capped, lossless cache for already resized standing frames only."""
-    def __init__(self, limit=8*1024*1024):
-        self.limit=limit
-        self.lock=threading.Lock()
-        self.frames={}
-        self.bytes=self.peak_bytes=self.epoch=0
-        self.full=False
 
-    def lookup(self,key):
+    def __init__(self, limit=8 * 1024 * 1024):
+        self.limit = limit
+        self.lock = threading.Lock()
+        self.frames = {}
+        self.bytes = self.peak_bytes = self.epoch = 0
+        self.full = False
+
+    def lookup(self, key):
         with self.lock:
-            cached=self.frames.get(key)
-            epoch=self.epoch
-            writable=not self.full
+            cached = self.frames.get(key)
+            epoch = self.epoch
+            writable = not self.full
         if cached is not None:
-            payload,offset,size=cached
-            return {'pixels':zlib.decompress(payload),'offset':offset,'size':size},epoch,False
-        return None,epoch,writable
+            payload, offset, size = cached
+            return (
+                {'pixels': zlib.decompress(payload), 'offset': offset, 'size': size},
+                epoch,
+                False,
+            )
+        return None, epoch, writable
 
-    def remember(self,key,frame,epoch):
+    def remember(self, key, frame, epoch):
         _check_required()
-        payload=zlib.compress(frame['pixels'],1)
+        payload = zlib.compress(frame['pixels'], 1)
         _check_required()
         with self.lock:
-            if epoch != self.epoch or self.full or key in self.frames:return
-            if self.bytes+len(payload)>self.limit:
-                self.full=True
+            if epoch != self.epoch or self.full or key in self.frames:
                 return
-            self.frames[key]=(payload,frame['offset'],frame['size'])
-            self.bytes+=len(payload)
-            self.peak_bytes=max(self.peak_bytes,self.bytes)
+            if self.bytes + len(payload) > self.limit:
+                self.full = True
+                return
+            self.frames[key] = (payload, frame['offset'], frame['size'])
+            self.bytes += len(payload)
+            self.peak_bytes = max(self.peak_bytes, self.bytes)
 
     def clear(self):
         with self.lock:
             self.frames.clear()
-            self.bytes=0
-            self.epoch+=1
-            self.full=False
+            self.bytes = 0
+            self.epoch += 1
+            self.full = False
 
 
 class FrameArchive:
@@ -123,7 +144,7 @@ class FrameArchive:
             raise ValueError('Unsupported frame archive')
         if data['version'] == 2 and data.get('codec') != 'webp-lossless-native-delta':
             raise ValueError('Unsupported compact frame codec')
-        self.path = path.parent/data['data']
+        self.path = path.parent / data['data']
         if self.path.stat().st_size != data['data_bytes']:
             raise ValueError('Incomplete frame archive')
         self.canvas = tuple(data['canvas'])
@@ -139,15 +160,19 @@ class FrameArchive:
             endpoints = []
             duration = 0.0
             for frame in spec['frames']:
-                duration += max(1, frame['ms'])/1000
+                duration += max(1, frame['ms']) / 1000
                 endpoints.append(duration)
-            self.animations[name] = {'frames': spec['frames'], 'endpoints': endpoints, 'duration': duration}
+            self.animations[name] = {
+                'frames': spec['frames'],
+                'endpoints': endpoints,
+                'duration': duration,
+            }
             self.sources[name] = self.path
             self.formats[name] = data['version']
 
     def include(self, path):
         other = FrameArchive(path)
-        if (other.canvas,other.display_canvas) != (self.canvas,self.display_canvas):
+        if (other.canvas, other.display_canvas) != (self.canvas, self.display_canvas):
             raise ValueError('Animation canvas sizes must match')
         if self.animations.keys() & other.animations.keys():
             raise ValueError('Duplicate animation in optional archive')
@@ -169,7 +194,7 @@ class FrameArchive:
                 self.raw_cache.move_to_end(key)
                 return self.raw_cache[key]
             frame = self.animations[name]['frames'][number]
-            offset,length,x,y,right,bottom = frame['native']
+            offset, length, x, y, right, bottom = frame['native']
             with self.sources[name].open('rb') as source:
                 source.seek(offset)
                 encoded = source.read(length)
@@ -177,45 +202,53 @@ class FrameArchive:
             with Image.open(io.BytesIO(encoded)) as source:
                 tile = source.convert('RGBA')
             _check_required()
-            if tile.size != (right-x,bottom-y):
+            if tile.size != (right - x, bottom - y):
                 raise ValueError('Invalid compact frame dimensions')
             base = frame.get('base')
             if base is not None:
-                if (not 0 <= base < number or base != number-1 or frame.get('depth',0) not in range(1,8) or
-                        frame['depth'] != self.animations[name]['frames'][base].get('depth',0)+1):
+                if (
+                    not 0 <= base < number
+                    or base != number - 1
+                    or frame.get('depth', 0) not in range(1, 8)
+                    or frame['depth'] != self.animations[name]['frames'][base].get('depth', 0) + 1
+                ):
                     raise ValueError('Invalid compact frame dependency')
-                previous,box = self._native(name,base)
-                aligned = Image.new('RGBA',tile.size)
-                aligned.paste(Image.frombytes('RGBA',(box[2]-box[0],box[3]-box[1]),previous),
-                              (box[0]-x,box[1]-y))
-                tile = ImageChops.add_modulo(tile,aligned)
+                previous, box = self._native(name, base)
+                aligned = Image.new('RGBA', tile.size)
+                aligned.paste(
+                    Image.frombytes('RGBA', (box[2] - box[0], box[3] - box[1]), previous),
+                    (box[0] - x, box[1] - y),
+                )
+                tile = ImageChops.add_modulo(tile, aligned)
             pixels = tile.tobytes()
-            result = pixels,(x,y,right,bottom)
+            result = pixels, (x, y, right, bottom)
             self.raw_cache[key] = result
             self.raw_cache_bytes += len(pixels)
-            while len(self.raw_cache) > 12 or self.raw_cache_bytes > 16*1024*1024:
-                _,old = self.raw_cache.popitem(last=False)
+            while len(self.raw_cache) > 12 or self.raw_cache_bytes > 16 * 1024 * 1024:
+                _, old = self.raw_cache.popitem(last=False)
                 self.raw_cache_bytes -= len(old[0])
-            self.peak_raw_cache_bytes = max(self.peak_raw_cache_bytes,self.raw_cache_bytes)
+            self.peak_raw_cache_bytes = max(self.peak_raw_cache_bytes, self.raw_cache_bytes)
             return result
 
     def read(self, name, number, size):
         _check_required()
-        if name != 'standing':return self._read_frame(name,number,size)
-        key=number,size
-        cached,epoch,writable=self.loop_cache.lookup(key)
+        if name != 'standing':
+            return self._read_frame(name, number, size)
+        key = number, size
+        cached, epoch, writable = self.loop_cache.lookup(key)
         if cached is not None:
             _check_required()
             return cached
-        frame=self._read_frame(name,number,size)
-        if writable:self.loop_cache.remember(key,frame,epoch)
+        frame = self._read_frame(name, number, size)
+        if writable:
+            self.loop_cache.remember(key, frame, epoch)
         return frame
 
     def _read_frame(self, name, number, size):
         _check_required()
         if self.formats[name] == 2:
-            pixels,box = self._native(name,number)
-            return resize_native(pixels,box,self.canvas,size)
+            pixels, box = self._native(name, number)
+            return resize_native(pixels, box, self.canvas, size)
         display = size == self.display_canvas
         record = self.animations[name]['frames'][number]['display' if display else 'native']
         offset, length, x, y, right, bottom = record
@@ -225,19 +258,22 @@ class FrameArchive:
         _check_required()
         pixels = zlib.decompress(data)
         _check_required()
-        width, height = right-x, bottom-y
-        if len(pixels) != width*height*4:
+        width, height = right - x, bottom - y
+        if len(pixels) != width * height * 4:
             raise ValueError('Invalid frame record')
         if display:
             return {'pixels': pixels, 'offset': (x, y), 'size': (width, height)}
-        return resize_native(pixels,(x,y,right,bottom),self.canvas,size)
+        return resize_native(pixels, (x, y, right, bottom), self.canvas, size)
 
 
 class FrameStream:
     """Eight frames of lookahead; at most 12 frames / 24 MiB cached."""
+
     def __init__(self, archive, timeline=None):
         self.archive = archive
-        self.frame_counts = {k: len(a['frames']) for k, a in (timeline or archive.animations).items()}
+        self.frame_counts = {
+            k: len(a['frames']) for k, a in (timeline or archive.animations).items()
+        }
         self.cache = OrderedDict()
         self.cache_bytes = 0
         self.peak_cache_bytes = 0
@@ -305,7 +341,7 @@ class FrameStream:
         # Before showing the window, let the decoder get a short head start.
         # Keep a single plan so the workers never abandon the opening pose.
         count = min(4, self.frame_counts[name] - number) if prime else 1
-        required = [(name, number+i, size) for i in range(count)]
+        required = [(name, number + i, size) for i in range(count)]
         with self.condition:
             self.plan = key
             self.condition.notify_all()
@@ -325,8 +361,9 @@ class FrameStream:
             self.generation += 1
             self.cache.clear()
             self.cache_bytes = 0
-            loop_cache=getattr(self.archive,'loop_cache',None)
-            if loop_cache is not None:loop_cache.clear()
+            loop_cache = getattr(self.archive, 'loop_cache', None)
+            if loop_cache is not None:
+                loop_cache.clear()
             self.condition.notify_all()
 
     def close(self):
@@ -341,7 +378,7 @@ class FrameStream:
         name, start, size = self.plan
         count = self.frame_counts[name]
         # Keep the imminent deadlines ahead of speculative transition reads.
-        active = [(name, (start+i) % count, size) for i in range(9)]
+        active = [(name, (start + i) % count, size) for i in range(9)]
         return list(dict.fromkeys([*active[:3], *self.warm, *active[3:]]))
 
     def _wake(self, future):
@@ -352,6 +389,7 @@ class FrameStream:
         def required():
             with self.condition:
                 return not self.stopped and generation == self.generation and key in self._desired()
+
         _decode_state.required = required
         try:
             _check_required()
@@ -389,15 +427,19 @@ class FrameStream:
                             self.cache_bytes -= len(previous['pixels'])
                         self.cache[key] = frame
                         self.cache_bytes += len(frame['pixels'])
-                        while len(self.cache) > 12 or self.cache_bytes > 24*1024*1024:
-                            victim = next((k for k in self.cache if k not in desired), next(iter(self.cache)))
+                        while len(self.cache) > 12 or self.cache_bytes > 24 * 1024 * 1024:
+                            victim = next(
+                                (k for k in self.cache if k not in desired), next(iter(self.cache))
+                            )
                             old = self.cache.pop(victim)
                             self.cache_bytes -= len(old['pixels'])
                         self.peak_cache_bytes = max(self.peak_cache_bytes, self.cache_bytes)
                         self.peak_cache_frames = max(self.peak_cache_frames, len(self.cache))
                         self.condition.notify_all()
-                    missing = [key for key in desired if key not in self.cache and key not in pending]
-                    for key in missing[:max(0, 3-len(pending))]:
+                    missing = [
+                        key for key in desired if key not in self.cache and key not in pending
+                    ]
+                    for key in missing[: max(0, 3 - len(pending))]:
                         future = pool.submit(self._decode, key, self.generation)
                         pending[key] = self.generation, future
                         future.add_done_callback(self._wake)

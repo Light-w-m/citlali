@@ -1,23 +1,26 @@
 """Render math in chat replies offline, without running TeX or HTML."""
+
+import math
+import re
 from dataclasses import dataclass
 from functools import lru_cache
 from io import BytesIO
-import math
-import re
 from xml.etree import ElementTree as ET
 
 from PIL import Image
 
-
 _ENV = r'(?:align(?:ed|at)?|equation|gather(?:ed)?|split|[pbBvV]?matrix|cases)\*?'
-_MARKER = re.compile(r'(?m)^[ \t]*(?P<fence>\x60{3,}|~{3,})[^\n]*'
-                     r'|\x60+|\\[\\$]|\\[\[(]|\$\$?'
-                     r'|\\begin\s*\{(?P<environment>'+_ENV+r')\}')
+_MARKER = re.compile(
+    r'(?m)^[ \t]*(?P<fence>\x60{3,}|~{3,})[^\n]*'
+    r'|\x60+|\\[\\$]|\\[\[(]|\$\$?'
+    r'|\\begin\s*\{(?P<environment>' + _ENV + r')\}'
+)
 _CLOSER = {r'\(': r'\)', r'\[': r'\]', '$': '$', '$$': '$$'}
 _UNSUPPORTED = re.compile(
     r'\\(?:newcommand|renewcommand|newenvironment|def|gdef|edef|xdef|'
     r'let|DeclareMathOperator|input|include|includegraphics|href|url|'
-    r'html[A-Za-z]*|style|class|write|openout|read|special)\b')
+    r'html[A-Za-z]*|style|class|write|openout|read|special)\b'
+)
 _PRICE_PROSE = re.compile(r'^\d[\d.,]*[\t ]+[^\W\d_]{2}', re.UNICODE)
 _COLOUR = '#594451'
 
@@ -32,11 +35,11 @@ class MathSpan:
 def _closing(text, delimiter, start, end):
     while (index := text.find(delimiter, start, end)) != -1:
         slash = index
-        while slash > 0 and text[slash-1] == '\\':
+        while slash > 0 and text[slash - 1] == '\\':
             slash -= 1
-        if (index-slash) % 2 == 0:
+        if (index - slash) % 2 == 0:
             return index
-        start = index+len(delimiter)
+        start = index + len(delimiter)
     return -1
 
 
@@ -47,21 +50,23 @@ def split_math(text):
         opening = match.group()
         position = match.end()
         if fence := match['fence']:
-            end_fence = re.compile(r'(?m)^[ \t]*'+fence[0]+r'{'+str(len(fence))+r',}[ \t]*(?=\r?$)')
+            end_fence = re.compile(
+                r'(?m)^[ \t]*' + fence[0] + r'{' + str(len(fence)) + r',}[ \t]*(?=\r?$)'
+            )
             close = end_fence.search(text, position)
             position = close.end() if close else len(text)
             continue
         if opening[0] == chr(96):
-            close = re.compile(r'(?<!\x60)'+opening+r'(?!\x60)').search(text, position)
+            close = re.compile(r'(?<!\x60)' + opening + r'(?!\x60)').search(text, position)
             if close:
                 position = close.end()
             continue
         environment = match['environment']
-        closing = r'\end{'+environment+'}' if environment else _CLOSER.get(opening)
+        closing = r'\end{' + environment + '}' if environment else _CLOSER.get(opening)
         if not closing:
             continue
         display = opening not in ('$', r'\(')
-        limit = min(len(text), position+1600)
+        limit = min(len(text), position + 1600)
         if not display:
             for boundary in ('\n', chr(96)):
                 index = text.find(boundary, position, limit)
@@ -70,17 +75,20 @@ def split_math(text):
         close = _closing(text, closing, position, limit)
         if close <= position:
             continue
-        end = close+len(closing)
-        if opening == '$' and (text[position].isspace() or text[close-1].isspace()
-                               or _PRICE_PROSE.match(text[position:close])
-                               or (end < len(text) and (text[end].isdigit() or text[end] == '$'))):
+        end = close + len(closing)
+        if opening == '$' and (
+            text[position].isspace()
+            or text[close - 1].isspace()
+            or _PRICE_PROSE.match(text[position:close])
+            or (end < len(text) and (text[end].isdigit() or text[end] == '$'))
+        ):
             continue
-        source = text[match.start():end]
+        source = text[match.start() : end]
         latex = source if environment else text[position:close].strip()
         if not latex:
             continue
         if start < match.start():
-            yield text[start:match.start()]
+            yield text[start : match.start()]
         yield MathSpan(source, latex, display)
         position = start = end
     if start < len(text):
@@ -108,34 +116,51 @@ def render_formula(latex, display, font_px, max_width, background='#ffffff'):
     if len(latex) > 1500 or latex.count('{') > 130 or _UNSUPPORTED.search(latex):
         return None
     try:
-        from ziamath import Latex
         from resvg_py import svg_to_bytes
+        from ziamath import Latex
 
-        equation = Latex(latex, size=font_px*(1.15 if display else 1),
-                         inline=not display, color=_COLOUR, margin=1)
-        if any(re.match(r'\\[a-zA-Z]+', node.text or '') for node in equation.mathml.iter()
-               if node.tag in ('mi', 'mo')):
+        equation = Latex(
+            latex,
+            size=font_px * (1.15 if display else 1),
+            inline=not display,
+            color=_COLOUR,
+            margin=1,
+        )
+        if any(
+            re.match(r'\\[a-zA-Z]+', node.text or '')
+            for node in equation.mathml.iter()
+            if node.tag in ('mi', 'mo')
+        ):
             return None
-        if any(not equation.font.glyphindex(char) for node in equation.mathml.iter()
-               for char in (node.text or '') if ord(char) >= 0x2e80 and not char.isspace()):
+        if any(
+            not equation.font.glyphindex(char)
+            for node in equation.mathml.iter()
+            for char in (node.text or '')
+            if ord(char) >= 0x2E80 and not char.isspace()
+        ):
             return None  # Do not replace unsupported labels with missing-glyph boxes.
         svg = equation.svgxml()
         _, y, width, height = map(float, svg.attrib['viewBox'].split())
         if not (0 < width <= 12000 and 0 < height <= 2000 and math.isfinite(y)):
             return None
-        scale = min(1, max_width/width, 500/height)
+        scale = min(1, max_width / width, 500 / height)
         # Explicit dimensions keep the raster inside the bubble even when
         # the SVG's original width rounds up in the rasterizer.
-        size = (max(1, math.floor(width*scale)), max(1, math.ceil(height*scale)))
+        size = (max(1, math.floor(width * scale)), max(1, math.ceil(height * scale)))
         svg.set('width', str(size[0]))
         svg.set('height', str(size[1]))
-        data = svg_to_bytes(svg_string=ET.tostring(svg, encoding='unicode'),
-                            background=background, skip_system_fonts=True)
+        data = svg_to_bytes(
+            svg_string=ET.tostring(svg, encoding='unicode'),
+            background=background,
+            skip_system_fonts=True,
+        )
         with Image.open(BytesIO(data)) as image:
             pixels = image.convert('RGB')
-            if pixels.getextrema() == tuple((value, value) for value in bytes.fromhex(background[1:])):
+            if pixels.getextrema() == tuple(
+                (value, value) for value in bytes.fromhex(background[1:])
+            ):
                 return None
-            ascent = min(pixels.height, max(0, round(-y*pixels.height/height)))
+            ascent = min(pixels.height, max(0, round(-y * pixels.height / height)))
             return Formula((pixels.size, pixels.tobytes('raw', 'BGRX')), ascent)
     except Exception:
         # Unsupported or incomplete math remains readable as the original.

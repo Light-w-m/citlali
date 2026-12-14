@@ -2,7 +2,7 @@
 
 
 class DragMotion:
-    FADE_SECONDS = .12
+    FADE_SECONDS = 0.12
 
     def __init__(self):
         self.active = False
@@ -30,11 +30,11 @@ class DragMotion:
         self.held_frame = self.entry_frame = None
 
     def advance(self, seconds):
-        seconds = max(0,seconds)
+        seconds = max(0, seconds)
         if self.visible:
             self.elapsed += seconds
         direction = 1 if self.active else -1
-        self.weight = max(0,min(1,self.weight+direction*seconds/self.FADE_SECONDS))
+        self.weight = max(0, min(1, self.weight + direction * seconds / self.FADE_SECONDS))
 
     def blend(self, frame, size):
         base = self.entry_frame if self.active else self.held_frame
@@ -49,8 +49,8 @@ def blend_frames(base, frame, size, weight):
     # A close-up and a full body have incompatible silhouettes. Show only
     # one at any instant. Ease both sides to a visible midpoint so there
     # is no transparent flash or hole in the window's alpha hit test.
-    chosen = (base or frame) if weight < .5 else frame
-    distance = abs(2*weight-1)
-    opacity = .36+.64*distance*distance*(3-2*distance)
-    table = bytes(round(i*opacity) for i in range(256))
-    return dict(chosen,pixels=chosen['pixels'].translate(table))
+    chosen = (base or frame) if weight < 0.5 else frame
+    distance = abs(2 * weight - 1)
+    opacity = 0.36 + 0.64 * distance * distance * (3 - 2 * distance)
+    table = bytes(round(i * opacity) for i in range(256))
+    return dict(chosen, pixels=chosen['pixels'].translate(table))
