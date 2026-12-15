@@ -1,8 +1,13 @@
-# 茜特菈莉桌宠
+<h1 align="center">茜特菈莉桌宠</h1>
 
-[下载 Windows x64 版](https://github.com/Light-w-m/citlali/releases/latest/download/CitlaliDesktopPet.exe) · [所有版本](https://github.com/Light-w-m/citlali/releases)
+<p align="center">
+  <a href="https://github.com/Light-w-m/citlali/releases/latest/download/CitlaliDesktopPet.exe">下载 Windows x64 版</a> ·
+  <a href="https://github.com/Light-w-m/citlali/releases">所有版本</a>
+</p>
 
-<img src="docs/images/cover.jpg" alt="茜特菈莉" width="680">
+<p align="center">
+  <img src="docs/images/cover.jpg" alt="茜特菈莉" width="680">
+</p>
 
 双击 `CitlaliDesktopPet.exe` 即可运行。动作、表情和中文语音都能离线使用。
 
