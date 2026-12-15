@@ -6,30 +6,30 @@
     {
       "scale": 1,
       "rendered_frames": 944,
-      "rendered_fps": 59.94049783693422,
-      "visible_seconds": 15.732268399995519,
-      "p95_frame_ms": 17.680519999703392,
-      "max_frame_ms": 32.835899997735396,
-      "entry_gap_ms": 17.040600010659546,
-      "exit_gap_ms": 17.263400019146502,
+      "rendered_fps": 59.887248885643174,
+      "visible_seconds": 15.746256800019182,
+      "p95_frame_ms": 17.57333999266848,
+      "max_frame_ms": 37.11119998479262,
+      "entry_gap_ms": 18.088100012391806,
+      "exit_gap_ms": 17.361000005621463,
       "opening_frames_drawn": 12,
       "outro_frames_drawn": 11,
       "first_returned_idle_frame": 0,
-      "cache_peak_bytes": 3585948
+      "cache_peak_bytes": 3603432
     },
     {
       "scale": 1.3,
       "rendered_frames": 944,
-      "rendered_fps": 59.940860935489745,
-      "visible_seconds": 15.732173099997453,
-      "p95_frame_ms": 17.69280000589788,
-      "max_frame_ms": 19.498899986501783,
-      "entry_gap_ms": 17.526499985251576,
-      "exit_gap_ms": 19.1099000221584,
+      "rendered_fps": 59.846047154424106,
+      "visible_seconds": 15.75709749996895,
+      "p95_frame_ms": 17.735340003855526,
+      "max_frame_ms": 41.29369999282062,
+      "entry_gap_ms": 17.390399996656924,
+      "exit_gap_ms": 17.291099997237325,
       "opening_frames_drawn": 12,
       "outro_frames_drawn": 11,
       "first_returned_idle_frame": 0,
-      "cache_peak_bytes": 6001224
+      "cache_peak_bytes": 6031388
     }
   ]
 }

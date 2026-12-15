@@ -41,8 +41,29 @@ def stats(steps):
     }
 
 
+def check_drinking_pillow(alpha, index, previous):
+    """Track the last opaque row per column so a small flash cannot hide in a frame mean."""
+    if 29 <= index <= 38:
+        # The moving flap should remain visible even on the synthetic opening poses.
+        bottom = alpha.shape[0] - 1 - np.argmax(alpha[::-1, 431:455] > 128, axis=0)
+        assert 3 <= bottom[12:].max() - bottom[0] <= 9, (index, 'missing pillow flap')
+    if 48 <= index <= 55:
+        assert not alpha[631:685, 290:320].any(), (index, 'pink reflection')
+    if 198 <= index <= 245:
+        assert alpha[579:609, 410:484].min() == 255, (index, 'hole under highlight')
+    if 47 <= index <= 830:
+        bottom = alpha.shape[0] - 1 - np.argmax(alpha[::-1, 341:525] > 128, axis=0)
+        if previous is not None:
+            # The first landing moves faster than the seated bobbing.
+            jump = np.abs(bottom - previous).max()
+            assert jump <= (7 if index <= 56 else 3), (index, 'pillow edge jump', jump)
+        return bottom
+    return None
+
+
 def scan(folder, name, idle, check):
     first = last = None
+    previous_rim = None
     delays, changes, soles, boxes = [], [], [], []
     for n, (image, ms) in enumerate(frames(folder, name)):
         x, y, w, h = bounds(image)
@@ -54,6 +75,8 @@ def scan(folder, name, idle, check):
         if name.startswith('walking_'):
             soles.append(int(np.where(image[:, :, 3] > 128)[0].max()))
         if check:
+            if name == 'drinking':
+                previous_rim = check_drinking_pillow(image[:, :, 3], n, previous_rim)
             if name == 'drinking' and n in range(25, 36):
                 assert (image[518:606, 390:475, 3] > 128).sum() > 1100
             if name == 'drinking' and n == 834:

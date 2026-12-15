@@ -372,45 +372,47 @@ def main_frames(source, name):
 
 def bake_main(source, output, name, spec):
     target = output / spec['file']
-    with (
-        Image.open(source / target.name) as video,
-        subprocess.Popen(
-            [
-                'ffmpeg',
-                '-loglevel',
-                'error',
-                '-y',
-                '-f',
-                'rawvideo',
-                '-pix_fmt',
-                'rgba',
-                '-s',
-                '840x720',
-                '-framerate',
-                '60',
-                '-i',
-                'pipe:0',
-                '-an',
-                '-c:v',
-                'libwebp_anim',
-                '-lossless',
-                '1',
-                '-compression_level',
-                '0',
-                '-loop',
-                '0',
-                str(target),
-            ],
-            stdin=subprocess.PIPE,
-        ) as process,
-    ):
-        for index, image in enumerate(main_frames(video, name)):
+    with Image.open(source / target.name) as video:
+        encode_main(target, main_frames(video, name), spec['frames'])
+    print(name, signature(target), flush=True)
+
+
+def encode_main(target, frames, count):
+    with subprocess.Popen(
+        [
+            'ffmpeg',
+            '-loglevel',
+            'error',
+            '-y',
+            '-f',
+            'rawvideo',
+            '-pix_fmt',
+            'rgba',
+            '-s',
+            '840x720',
+            '-framerate',
+            '60',
+            '-i',
+            'pipe:0',
+            '-an',
+            '-c:v',
+            'libwebp_anim',
+            '-lossless',
+            '1',
+            '-compression_level',
+            '0',
+            '-loop',
+            '0',
+            str(target),
+        ],
+        stdin=subprocess.PIPE,
+    ) as process:
+        for index, image in enumerate(frames):
             process.stdin.write(image.tobytes())
         process.stdin.close()
-        assert process.wait() == 0 and index + 1 == spec['frames']
+        assert process.wait() == 0 and index + 1 == count
     with Image.open(target) as encoded:
-        assert encoded.n_frames == spec['frames'], (name, encoded.n_frames)
-    print(name, signature(target), flush=True)
+        assert encoded.n_frames == count, (target.name, encoded.n_frames)
 
 
 def plant_feet(image):
