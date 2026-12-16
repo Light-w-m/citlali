@@ -97,6 +97,54 @@ def main_mouse(message, x, y, buttons=1):
     assert pet.bits, 'An interaction closed the pet'
 
 
+def verify_regions():
+    def tap(x, y, double=False):
+        x, y = pet.x + round(x * pet.scale), pet.y + round(y * pet.scale)
+        main_mouse(0x0203 if double else 0x0201, x, y)
+        main_mouse(0x0202, x, y, 0)
+
+    pet.paused = True
+    pet.qa.target = 'standing'
+    cases = (
+        ('standing', 75, (298, 82), (298, 112), None),
+        ('reading', 174, (266, 140), (260, 174), (291, 300)),
+        ('reading', 400, (261, 170), (258, 202), (281, 310)),
+        ('drinking', 55, (288, 160), (286, 193), (295, 380)),
+        ('drinking', 679, (311, 139), (310, 169), (285, 362)),
+    )
+    for scale in (0.6, 0.9, 1.5):
+        pet.resize(scale)
+        for pose, frame, head, face, pillow in cases:
+            pet.current = pet.clock.current = pose
+            pet.draw(frame)
+            for region, point in (('head', head), ('face', face), ('pillow', pillow)):
+                if point is None:
+                    continue
+                pet.clicks.cancel()
+                tap(*point)
+                assert pet.clicks.pending and pet.clicks.pending[1] == region, (scale, pose, frame)
+                with patch.object(time, 'perf_counter', return_value=pet.clicks.pending[0] + 0.01):
+                    pet.tick()
+                assert pet.expression_key in pet.INTERACTION_EXPRESSIONS[region]
+                assert pet.paused and pet.current == pose and pet.last_frame == frame
+
+    pet.clicks.cancel()
+    tap(*face)
+    tap(*face, double=True)
+    assert not pet.clicks.pending and pet.expression_key in ('annoyed', 'blush')
+    tap(*face)
+    tap(*face, double=True)
+    assert pet.expression_key == 'annoyed' and pet.current == 'drinking' and pet.paused
+    assert not pet.stomp_motion.visible
+    pet.current = pet.clock.current = 'standing'
+    pet.draw(0)
+    pet.paused = False
+    for double in (False, True, False, True):
+        tap(298, 112, double)
+    assert pet.stomp_motion.visible and pet.expression_key == 'shake_angry'
+    assert not pet.clicks.pending and not pet.drag_offset
+
+
 try:
     win32.signature(win32.user, 'GetClassLongW', win32.W.DWORD, win32.W.HWND, C.c_int)
     assert win32.user.GetClassLongW(pet.hwnd, -26) & 8, 'Native double-click events are disabled'
@@ -295,12 +343,15 @@ try:
     pet.show_expression('hello')
     pet.show_expression(None)
     assert pet.expression_expires_at is None, 'Manual clear left a timer active'
+    verify_regions()
     report = {
         'all_9_selected': True,
         'gallery_keeps_animation_playing': True,
         'native_double_click_both_reactions': True,
         'drag_both_reactions_and_follow': True,
-        'single_click_and_jitter_ignored': True,
+        'transparent_click_and_jitter_ignored': True,
+        'head_face_and_pillow_at_three_scales': True,
+        'rapid_taps_respect_pause_and_trigger_standing_stomp': True,
         'one_reaction_per_drag_and_five_second_timeout': True,
         'capture_menu_and_button_release_cancel_drag': True,
         'clear_back_keyboard': True,

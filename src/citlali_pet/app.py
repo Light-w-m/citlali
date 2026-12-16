@@ -31,6 +31,7 @@ from .ui.chat_window import ChatWindow
 from .ui.cursors import system_cursors
 from .ui.expressions import ExpressionBadge, ExpressionPicker, StickerLibrary
 from .ui.menu_view import ACTIONS, SCALES, MenuCommand
+from .ui.pet_interaction import PetClicks, hit_region, opaque_at
 from .ui.pet_menu import PinkMenu, monitor_work_area
 from .ui.pixel_surface import PixelSurface
 from .ui.win32 import (
@@ -59,7 +60,13 @@ SETTINGS = APP_DIR / 'pet-settings.json'
 
 
 class DesktopPet:
-    INTERACTION_EXPRESSIONS = {'double_click': ('annoyed', 'blush'), 'drag': ('hide', 'hello')}
+    INTERACTION_EXPRESSIONS = {
+        'head': ('wink', 'hello'),
+        'face': ('blush', 'hide'),
+        'pillow': ('sleep', 'wake'),
+        'double_click': ('annoyed', 'blush'),
+        'drag': ('hide', 'hello'),
+    }
     IDLE_AFTER = 3.0
     FULLSCREEN_INTERVAL = 0.25
 
@@ -84,6 +91,7 @@ class DesktopPet:
         self.walking_speech = WalkingSpeech()
         self.shake = ShakeDetector()
         self.last_stomp_time = float('-inf')
+        self.clicks = PetClicks()
         self.reset_drag()
         self.interaction_random = random.Random()
         self.current = 'standing'
@@ -466,6 +474,8 @@ class DesktopPet:
             style &= ~win32.WS_EX_TRANSPARENT
         if user.SetWindowLongW(self.hwnd, win32.GWL_EXSTYLE, style):
             self.click_through = held
+            if held:
+                self.clicks.cancel()
             if held and self.drag_offset:
                 self.reset_drag()
                 user.ReleaseCapture()
@@ -483,6 +493,7 @@ class DesktopPet:
     def set_hidden(self, hidden):
         self.fullscreen_hidden = hidden
         if hidden:
+            self.clicks.cancel()
             if self.popup:
                 self.popup.close()
             if self.voice_player.current_id is not None:
@@ -530,6 +541,9 @@ class DesktopPet:
             self.qa.advance(self, now)
         if self.expression_expires_at is not None and now >= self.expression_expires_at:
             self.show_expression(None)
+        region = self.clicks.poll(now)
+        if region:
+            self.show_interaction_expression(region)
         self.voice_player.poll()
         if self.popup:
             self.popup.refresh()
@@ -657,10 +671,9 @@ class DesktopPet:
         self.stomp_motion.clear()
         self.clock.current = self.current = 'standing'
         self.clock.position = self.elapsed = self.clock.stage_elapsed = 0.0
-        self.clock.pending = None
-        self.clock.playlist_index = 0
+        self.clock.request('standing')
         self.clock.cycle += 1
-        self.clock.automatic = self.auto = self.paused = False
+        self.auto = self.paused = False
         self.voice_actions.defer(cancel_drinking=True)
         self.walking_speech.restart()
         bounds = [self.pose_bounds[name] for name in ('walking_left', 'walking_right')]
@@ -822,6 +835,7 @@ class DesktopPet:
         self.y = max(top, min(self.y, bottom - self.height))
 
     def resize(self, scale):
+        self.clicks.cancel()
         self.stop_walking()
         self.walking.clear()
         oldwidth, oldheight = self.width, self.height
@@ -857,6 +871,7 @@ class DesktopPet:
         )
 
     def menu(self, position=None, picker=False, voices=False):
+        self.clicks.cancel()
         self.stop_walking()
         self.reset_drag()
         user.ReleaseCapture()
@@ -871,6 +886,7 @@ class DesktopPet:
         self.popup.open(p.x, p.y)
 
     def open_chat(self):
+        self.clicks.cancel()
         if self.fullscreen_hidden:
             self.set_hidden(False)
         self.stop_walking()
@@ -879,6 +895,8 @@ class DesktopPet:
         self.chat.open()
 
     def reset_drag(self):
+        self.pressed_region = None
+        self.double_click = False
         self.drag_offset = self.drag_origin = None
         self.dragging = False
         self.drag_motion.stop()
@@ -897,6 +915,7 @@ class DesktopPet:
         )
 
     def start_drag_animation(self):
+        self.clicks.cancel()
         leaving_walk = self.walking.visible
         if leaving_walk:
             self.stop_walking()
@@ -941,14 +960,13 @@ class DesktopPet:
         self.clock.current = self.current = 'standing'
         self.clock.position = self.elapsed = 0.0
         self.clock.stage_elapsed = 0.0
-        self.clock.playlist_index = 0
-        self.clock.pending = None
+        self.clock.request('standing', self.auto)
         self.warm_stomp()
         self.last_stomp_time = now
         self.last_stomp_frame = None
         self.last_frame = -1
         self.show_expression('shake_angry')
-        logging.info('Shake easter egg: stomp, then normal standing')
+        logging.info('Stomp reaction, then normal standing')
         return True
 
     def play_stomp_voice(self):
@@ -966,9 +984,29 @@ class DesktopPet:
                 self.voice_reaction = True
 
     def show_interaction_expression(self, interaction):
-        self.show_expression(
-            self.interaction_random.choice(self.INTERACTION_EXPRESSIONS[interaction])
-        )
+        choices = self.INTERACTION_EXPRESSIONS[interaction]
+        if interaction in ('head', 'face', 'pillow') and self.expression_key in choices:
+            choices = tuple(key for key in choices if key != self.expression_key)
+        self.show_expression(self.interaction_random.choice(choices))
+
+    def finish_click(self, now):
+        if self.stomp_motion.visible:
+            return
+        reaction = self.clicks.release(now, self.pressed_region, self.double_click)
+        if reaction == 'angry':
+            # Stomping ends in standing. Never discard a manual pose, a
+            # queued menu choice or a pause just because the user tapped.
+            if (
+                self.current == 'standing'
+                and not self.clock.pending
+                and not self.paused
+                and now - self.last_stomp_time >= 2.5
+                and self.start_stomp(now)
+            ):
+                return
+            self.show_expression('annoyed')
+        elif reaction:
+            self.show_interaction_expression(reaction)
 
     def show_chat_expression(self, question, answer):
         # A passive sticker is the only chat reaction. Keep manual selections
@@ -1130,16 +1168,27 @@ class DesktopPet:
             if msg in (0x0200, 0x0201, 0x0203, 0x0205, 0x020A, 0x0100):
                 self.active_until = time.perf_counter() + self.IDLE_AFTER
             if msg in (0x0201, 0x0203):
+                self.clicks.pending = None
                 self.stop_walking()
                 p = POINT()
                 user.GetCursorPos(C.byref(p))
                 self.drag_offset = (p.x - self.x, p.y - self.y)
                 self.drag_origin = (p.x, p.y)
                 self.dragging = False
+                self.double_click = msg == 0x0203
+                self.pressed_region = (
+                    hit_region(
+                        self.visual_pose,
+                        self.last_frame,
+                        self.displayed_frame,
+                        self.drag_offset,
+                        (self.width, self.height),
+                    )
+                    if self.visual_pose in ('standing', 'reading', 'drinking')
+                    else None
+                )
                 self.shake.begin(p.x, p.y, time.perf_counter(), self.scale)
                 user.SetCapture(hwnd)
-                if msg == 0x0203:
-                    self.show_interaction_expression('double_click')
                 return 0
             if msg == 0x0200 and self.drag_offset:
                 if not wparam & 1:
@@ -1174,6 +1223,8 @@ class DesktopPet:
             if msg == 0x0202:
                 if self.dragging:
                     self.try_stomp(time.perf_counter())
+                elif self.drag_offset:
+                    self.finish_click(time.perf_counter())
                 self.reset_drag()
                 user.ReleaseCapture()
                 return 0
@@ -1205,18 +1256,7 @@ class DesktopPet:
                     return -1
                 x = C.c_short(lparam & 0xFFFF).value - self.x
                 y = C.c_short((lparam >> 16) & 0xFFFF).value - self.y
-                frame = self.displayed_frame
-                if frame is None:
-                    return -1
-                fx, fy = frame['offset']
-                fw, fh = frame['size']
-                if (
-                    0 <= x - fx < fw
-                    and 0 <= y - fy < fh
-                    and frame['pixels'][((y - fy) * fw + x - fx) * 4 + 3] > 20
-                ):
-                    return 1
-                return -1
+                return 1 if opaque_at(self.displayed_frame, x, y) else -1
             if msg == 0x0010:
                 user.DestroyWindow(hwnd)
                 return 0

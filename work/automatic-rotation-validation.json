@@ -1,6 +1,10 @@
 {
-  "simulated_seconds": 300,
-  "native_standing_target_seconds": 30,
+  "simulated_seconds": 420,
+  "native_standing_target_seconds": [
+    30.0,
+    45.0
+  ],
+  "no_three_identical_actions_in_a_row": true,
   "packaged_player_and_scheduler_code": true,
   "one_random_idle_line_per_automatic_standing_interval": true,
   "idle_lines_finish_before_the_next_action": true,
@@ -20,17 +24,37 @@
           "duration": 6.202
         }
       ],
-      "duration": 30.5
+      "duration": 35.6
+    },
+    {
+      "pose": "reading",
+      "start": 35.7,
+      "events": [],
+      "duration": 13.6
+    },
+    {
+      "pose": "standing",
+      "start": 49.300000000000004,
+      "events": [
+        {
+          "pose": "standing",
+          "title": "闲聊·出神",
+          "at": 59.1,
+          "stage_seconds": 9.815,
+          "duration": 6.831333333333333
+        }
+      ],
+      "duration": 45.9
     },
     {
       "pose": "drinking",
-      "start": 30.6,
+      "start": 95.2,
       "events": [
         {
           "pose": "drinking",
           "title": "闲聊·喝酒",
-          "at": 31.1,
-          "stage_seconds": 0.512,
+          "at": 95.7,
+          "stage_seconds": 0.533,
           "duration": 9.320666666666666
         }
       ],
@@ -38,94 +62,46 @@
     },
     {
       "pose": "standing",
-      "start": 46.400000000000006,
+      "start": 111.0,
       "events": [
         {
           "pose": "standing",
-          "title": "闲聊·出神",
-          "at": 56.2,
-          "stage_seconds": 9.863,
-          "duration": 6.831333333333333
+          "title": "闲聊·小说",
+          "at": 121.4,
+          "stage_seconds": 10.484,
+          "duration": 6.202
         }
       ],
-      "duration": 30.6
+      "duration": 35.7
     },
     {
       "pose": "reading",
-      "start": 77.0,
+      "start": 146.70000000000002,
       "events": [],
       "duration": 13.6
     },
     {
       "pose": "standing",
-      "start": 90.60000000000001,
-      "events": [
-        {
-          "pose": "standing",
-          "title": "闲聊·小说",
-          "at": 101.0,
-          "stage_seconds": 10.476,
-          "duration": 6.202
-        }
-      ],
-      "duration": 30.6
-    },
-    {
-      "pose": "drinking",
-      "start": 121.2,
-      "events": [
-        {
-          "pose": "drinking",
-          "title": "闲聊·喝酒",
-          "at": 121.7,
-          "stage_seconds": 0.588,
-          "duration": 9.320666666666666
-        }
-      ],
-      "duration": 15.7
-    },
-    {
-      "pose": "standing",
-      "start": 136.9,
+      "start": 160.3,
       "events": [
         {
           "pose": "standing",
           "title": "闲聊·出神",
-          "at": 148.6,
-          "stage_seconds": 11.739,
+          "at": 172.0,
+          "stage_seconds": 11.799,
           "duration": 6.831333333333333
         }
       ],
-      "duration": 30.6
-    },
-    {
-      "pose": "reading",
-      "start": 167.5,
-      "events": [],
-      "duration": 13.6
-    },
-    {
-      "pose": "standing",
-      "start": 181.10000000000002,
-      "events": [
-        {
-          "pose": "standing",
-          "title": "闲聊·小说",
-          "at": 190.0,
-          "stage_seconds": 8.952,
-          "duration": 6.202
-        }
-      ],
-      "duration": 30.6
+      "duration": 38.2
     },
     {
       "pose": "drinking",
-      "start": 211.70000000000002,
+      "start": 198.5,
       "events": [
         {
           "pose": "drinking",
           "title": "闲聊·喝酒",
-          "at": 212.2,
+          "at": 199.0,
           "stage_seconds": 0.564,
           "duration": 9.320666666666666
         }
@@ -134,23 +110,79 @@
     },
     {
       "pose": "standing",
-      "start": 227.4,
+      "start": 214.20000000000002,
+      "events": [
+        {
+          "pose": "standing",
+          "title": "闲聊·小说",
+          "at": 223.1,
+          "stage_seconds": 8.915,
+          "duration": 6.202
+        }
+      ],
+      "duration": 40.8
+    },
+    {
+      "pose": "drinking",
+      "start": 255.0,
+      "events": [
+        {
+          "pose": "drinking",
+          "title": "闲聊·喝酒",
+          "at": 255.5,
+          "stage_seconds": 0.531,
+          "duration": 9.320666666666666
+        }
+      ],
+      "duration": 15.8
+    },
+    {
+      "pose": "standing",
+      "start": 270.8,
       "events": [
         {
           "pose": "standing",
           "title": "闲聊·出神",
-          "at": 236.9,
-          "stage_seconds": 9.515,
+          "at": 280.3,
+          "stage_seconds": 9.582,
           "duration": 6.831333333333333
         }
       ],
-      "duration": 30.6
+      "duration": 38.2
     },
     {
       "pose": "reading",
-      "start": 258.0,
+      "start": 309.0,
       "events": [],
       "duration": 13.6
+    },
+    {
+      "pose": "standing",
+      "start": 322.6,
+      "events": [
+        {
+          "pose": "standing",
+          "title": "闲聊·小说",
+          "at": 331.4,
+          "stage_seconds": 8.848,
+          "duration": 6.202
+        }
+      ],
+      "duration": 43.3
+    },
+    {
+      "pose": "drinking",
+      "start": 365.90000000000003,
+      "events": [
+        {
+          "pose": "drinking",
+          "title": "闲聊·喝酒",
+          "at": 366.4,
+          "stage_seconds": 0.515,
+          "duration": 9.320666666666666
+        }
+      ],
+      "duration": 15.8
     }
   ]
 }

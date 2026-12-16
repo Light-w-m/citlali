@@ -1,5 +1,7 @@
 """Regression checks for switching during poses and repeated menu choices."""
 
+import copy
+import math
 import unittest
 
 from citlali_pet.animation.playback import Playback
@@ -7,7 +9,7 @@ from citlali_pet.animation.playback import Playback
 
 class PlaybackTests(unittest.TestCase):
     def setUp(self):
-        self.clock = Playback({'standing': 2.5, 'drinking': 16.0, 'reading': 14.0})
+        self.clock = Playback({'standing': 2.5, 'drinking': 16.0, 'reading': 14.0}, seed=9)
 
     def test_seated_switch_finishes_return_and_carries_remaining_time(self):
         c = self.clock
@@ -43,14 +45,42 @@ class PlaybackTests(unittest.TestCase):
     def test_automatic_mode_plays_whole_poses_and_standing_intervals(self):
         c = self.clock
         c.request('standing', True)
-        c.advance(30)
-        self.assertEqual(c.current, 'drinking')
-        c.advance(16)
-        self.assertEqual(c.current, 'standing')
-        c.advance(30)
+        actions, waits = [], set()
+        for _ in range(24):
+            self.assertTrue(30 <= c.hold <= 45)
+            action = c.next_action
+            wait = math.ceil(c.hold / 2.5) * 2.5
+            waits.add(wait)
+            c.advance(wait)
+            self.assertEqual(c.current, action)
+            actions.append(action)
+            c.advance(c.durations[action])
+            self.assertEqual((c.current, c.position), ('standing', 0))
+        self.assertGreater(len(waits), 1)
+        self.assertEqual(set(actions), {'drinking', 'reading'})
+        self.assertTrue(any(a == b for a, b in zip(actions, actions[1:])))
+        self.assertFalse(any(a == b == d for a, b, d in zip(actions, actions[1:], actions[2:])))
+
+    def test_decoder_lookahead_does_not_change_random_choices(self):
+        c = self.clock
+        c.request('standing', True)
+        c.advance(math.ceil(c.hold / 2.5) * 2.5)
+        c.advance(c.durations[c.current] - 0.1)
+        reference = copy.copy(c)
+        reference.advance(0.25)
+        for _ in range(100):
+            copy.copy(c).advance(0.25)
+        c.advance(0.25)
+        self.assertEqual((c.next_action, c.hold), (reference.next_action, reference.hold))
+
+    def test_manual_choice_supersedes_planned_action(self):
+        c = self.clock
+        c.request('standing', True)
+        c.advance(25)
+        c.request('reading')
+        c.advance(180)
+        self.assertFalse(c.automatic)
         self.assertEqual(c.current, 'reading')
-        c.advance(14)
-        self.assertEqual(c.current, 'standing')
 
     def test_enabling_automatic_mode_while_lying_waits_for_native_return(self):
         c = self.clock
@@ -66,27 +96,28 @@ class PlaybackTests(unittest.TestCase):
     def test_reselecting_automatic_rotation_returns_to_its_standing_stage(self):
         c = self.clock
         c.request('standing', True)
-        c.advance(80)
-        self.assertEqual(c.current, 'reading')
+        c.advance(math.ceil(c.hold / 2.5) * 2.5 + 2)
+        self.assertIn(c.current, ('drinking', 'reading'))
+        remaining = c.durations[c.current] - c.position
         c.request('standing', True)
-        c.advance(10)
+        c.advance(remaining)
         self.assertEqual(c.current, 'standing')
         c.advance(2.5)
         self.assertEqual(c.current, 'standing')
 
     def test_automatic_standing_outlasts_actions_and_waits_for_native_boundary(self):
-        c = Playback({'standing': 2.549, 'drinking': 15.749, 'reading': 13.599})
-        self.assertGreater(c.STANDING_HOLD, max(c.durations['drinking'], c.durations['reading']))
+        c = Playback({'standing': 2.549, 'drinking': 15.749, 'reading': 13.599}, seed=9)
+        self.assertGreater(min(c.STANDING_INTERVAL), max(c.durations.values()))
         c.request('standing', True)
-        c.advance(30)
+        wait = math.ceil(c.hold / 2.549) * 2.549
+        target = c.next_action
+        c.advance(wait - 0.01)
         self.assertEqual(c.current, 'standing')
-        c.advance(0.588)
-        self.assertEqual(c.current, 'drinking')
+        c.advance(0.01)
+        self.assertEqual(c.current, target)
         self.assertAlmostEqual(c.position, 0)
-        c.advance(15.749)
+        c.advance(c.durations[target])
         self.assertEqual(c.current, 'standing')
-        c.advance(30.588)
-        self.assertEqual(c.current, 'reading')
 
 
 if __name__ == '__main__':

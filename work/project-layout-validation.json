@@ -1,7 +1,7 @@
 {
   "executable": "Citlali.exe",
-  "executable_bytes": 124360571,
-  "executable_sha256": "71fc9dd1ee0ffc645de97a44c34560de36a332b22f7ab184de7507369a213b64",
+  "executable_bytes": 124364453,
+  "executable_sha256": "d6a3a90de530aac35bb02ece1af3d579225447c26384be2ed7a2a3dccfabef20",
   "animation_data_sha256": "5c6176d29cadbdfb44971114129adf9d5993ddf4d8237ed5441387cf5d6b730e",
   "codec": "webp-avif-444-lossless-alpha",
   "total_animation_frames": 2546,
@@ -31,6 +31,7 @@
     "citlali_pet.ui.deepseek",
     "citlali_pet.ui.expressions",
     "citlali_pet.ui.menu_view",
+    "citlali_pet.ui.pet_interaction",
     "citlali_pet.ui.pet_menu",
     "citlali_pet.ui.pixel_surface",
     "citlali_pet.ui.win32"

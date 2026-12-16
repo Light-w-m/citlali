@@ -3,7 +3,9 @@
   "gallery_keeps_animation_playing": true,
   "native_double_click_both_reactions": true,
   "drag_both_reactions_and_follow": true,
-  "single_click_and_jitter_ignored": true,
+  "transparent_click_and_jitter_ignored": true,
+  "head_face_and_pillow_at_three_scales": true,
+  "rapid_taps_respect_pause_and_trigger_standing_stomp": true,
   "one_reaction_per_drag_and_five_second_timeout": true,
   "capture_menu_and_button_release_cancel_drag": true,
   "clear_back_keyboard": true,
@@ -15,7 +17,7 @@
   "replacement_reselection_restart_timeout": true,
   "resize_preserves_timeout": true,
   "expired_picker_selection_cleared": true,
-  "gdi_handles_before": 2,
-  "gdi_handles_after": 2,
+  "gdi_handles_before": 12,
+  "gdi_handles_after": 12,
   "small_image_cache": 18
 }

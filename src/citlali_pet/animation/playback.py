@@ -1,5 +1,7 @@
 """Media clock that switches only at a recorded standing boundary."""
 
+import random
+
 
 def presentation_timeline(name, recording):
     """Use even deadlines for the 60 Hz recordings, independent of ms rounding.
@@ -19,22 +21,19 @@ def presentation_timeline(name, recording):
 
 
 class Playback:
-    STANDING_HOLD = 30.0
-    PLAYLIST = [
-        ('standing', STANDING_HOLD),
-        ('drinking', None),
-        ('standing', STANDING_HOLD),
-        ('reading', None),
-    ]
+    STANDING_INTERVAL = (30.0, 45.0)
 
-    def __init__(self, durations):
+    def __init__(self, durations, *, seed=None):
         self.durations = dict(durations)
         self.current = 'standing'
         self.position = 0.0
         self.stage_elapsed = 0.0
         self.pending = None
         self.automatic = False
-        self.playlist_index = 0
+        self._seed = random.getrandbits(64) if seed is None else seed
+        self._recent = ()
+        self.next_action = None
+        self.hold = 0.0
         self.cycle = 0
 
     @property
@@ -44,12 +43,23 @@ class Playback:
     def request(self, name, automatic=False):
         if name not in self.durations:
             raise ValueError(name)
-        if automatic:
-            self.playlist_index = 0
-            self.stage_elapsed = 0.0
         self.automatic = automatic
         # Re-selecting an action preserves its phase and cancels a queued one.
         self.pending = name if name != self.current else None
+        if automatic and not self.pending and self.current == 'standing':
+            self.stage_elapsed = 0.0
+            self._plan_idle()
+
+    def _plan_idle(self):
+        # Decoder lookahead advances shallow copies of this clock. Store a
+        # seed and immutable history so previews never consume a real draw.
+        rng = random.Random(self._seed)
+        self._seed = rng.getrandbits(64)
+        self.hold = rng.uniform(*self.STANDING_INTERVAL)
+        actions = [name for name in ('reading', 'drinking') if name in self.durations]
+        if len(actions) > 1 and len(self._recent) == 2 and self._recent[0] == self._recent[1]:
+            actions.remove(self._recent[0])
+        self.next_action = rng.choice(actions) if actions else None
 
     def advance(self, seconds):
         remaining = max(0.0, seconds)
@@ -65,11 +75,16 @@ class Playback:
             self.cycle += 1
             target = self.pending
             if target is None and self.automatic:
-                hold = self.PLAYLIST[self.playlist_index][1]
-                if hold is None or self.stage_elapsed + 1e-9 >= hold:
-                    self.playlist_index = (self.playlist_index + 1) % len(self.PLAYLIST)
-                    target = self.PLAYLIST[self.playlist_index][0]
+                if self.current != 'standing':
+                    target = 'standing'
+                elif self.stage_elapsed + 1e-9 >= self.hold:
+                    target = self.next_action
             if target is not None:
                 self.current = target
                 self.pending = None
                 self.stage_elapsed = 0.0
+                if self.automatic:
+                    if target == 'standing':
+                        self._plan_idle()
+                    else:
+                        self._recent = (*self._recent[-1:], target)

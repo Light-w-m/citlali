@@ -37,7 +37,8 @@ from citlali_pet.audio.voice_output import read_voice
 manifest = json.loads((ROOT / 'assets/manifest.json').read_text(encoding='utf-8'))
 pet = DesktopPet.__new__(DesktopPet)
 pet.clock = Playback(
-    {name: spec['duration_ms'] / 1000 for name, spec in manifest['animations'].items()}
+    {name: spec['duration_ms'] / 1000 for name, spec in manifest['animations'].items()},
+    seed=9,
 )
 pet.clock.request('standing', True)
 pet.voice_actions = VoiceActions(random.Random(9))
@@ -71,7 +72,7 @@ def play(identifier, *, automatic=False):
 
 
 pet.play_voice = play
-for step in range(3000):
+for step in range(4200):
     now = (step + 1) * 0.1
     if now >= busy_until:
         pet.voice_player.current_id = None
@@ -86,7 +87,7 @@ for step in range(3000):
 for segment in segments[:-1]:
     entries = segment['events']
     if segment['pose'] == 'standing':
-        assert segment['duration'] >= 30
+        assert 30 <= segment['duration'] <= 45 + pet.clock.durations['standing'] + 0.1
         assert len(entries) == 1 and entries[0]['title'] in VoiceActions.IDLE_TITLES
         assert 8 <= entries[0]['stage_seconds'] <= 12.1
         assert entries[0]['stage_seconds'] + entries[0]['duration'] < segment['duration']
@@ -97,9 +98,13 @@ for segment in segments[:-1]:
         assert entries == []
 idle = [entry['title'] for entry in events if entry['pose'] == 'standing']
 assert len(idle) >= 6 and all(a != b for a, b in zip(idle, idle[1:]))
+actions = [s['pose'] for s in segments[:-1] if s['pose'] != 'standing']
+assert set(actions) == {'reading', 'drinking'}
+assert not any(a == b == c for a, b, c in zip(actions, actions[1:], actions[2:]))
 report = {
-    'simulated_seconds': 300,
-    'native_standing_target_seconds': 30,
+    'simulated_seconds': 420,
+    'native_standing_target_seconds': pet.clock.STANDING_INTERVAL,
+    'no_three_identical_actions_in_a_row': True,
     'packaged_player_and_scheduler_code': packaged,
     'one_random_idle_line_per_automatic_standing_interval': True,
     'idle_lines_finish_before_the_next_action': True,

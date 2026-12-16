@@ -9,7 +9,7 @@ from citlali_pet.audio.voice_actions import VoiceActions
 
 class VoiceActionTests(unittest.TestCase):
     def setUp(self):
-        self.clock = Playback({'standing': 2.5, 'drinking': 16, 'reading': 14})
+        self.clock = Playback({'standing': 2.5, 'drinking': 16, 'reading': 14}, seed=9)
         self.actions = VoiceActions(random.Random(42))
 
     def advance(self, seconds, **options):
@@ -108,7 +108,7 @@ class VoiceActionTests(unittest.TestCase):
         segments = []
         segment = None
         busy_until = 0
-        for step in range(3000):
+        for step in range(4200):
             now = (step + 1) * 0.1
             title = self.advance(0.1, busy=now < busy_until)
             if segment is None or segment['pose'] != self.clock.current:
