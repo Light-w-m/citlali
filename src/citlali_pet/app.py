@@ -72,6 +72,7 @@ class DesktopPet:
         self.scale = float(self.settings.get('scale', 1.0))
         self.qa = PlaybackQA(sys.argv[1:])
         self.qa_mode = self.qa.enabled
+        self.click_through = self.qa_mode and self.qa.passive
         if self.qa_mode and self.qa.scale is not None:
             self.scale = self.qa.scale
         self.scale = max(0.6, min(1.5, self.scale))
@@ -181,8 +182,8 @@ class DesktopPet:
         # Layered + topmost + tool window: alpha edges, no frame or taskbar button.
         extended_style = 0x00080000 | 0x00000008
         extended_style |= 0x00040000 if self.qa.show_ui else 0x00000080
-        if self.qa_mode and self.qa.passive:
-            extended_style |= 0x00000020 | 0x08000000  # click-through, no activation
+        if self.click_through:
+            extended_style |= win32.WS_EX_TRANSPARENT | 0x08000000  # no activation
         self.hwnd = user.CreateWindowExW(
             extended_style,
             classname,
@@ -449,6 +450,26 @@ class DesktopPet:
             return 2
         return 1
 
+    def update_click_through(self):
+        # A layered window needs WS_EX_TRANSPARENT to pass input to other
+        # processes. While transparent it receives no mouse messages, so
+        # use the existing animation clock to notice Alt being released.
+        if self.qa_mode and self.qa.passive:
+            return
+        held = bool(user.GetAsyncKeyState(win32.VK_MENU) & 0x8000)
+        if held == self.click_through:
+            return
+        style = user.GetWindowLongW(self.hwnd, win32.GWL_EXSTYLE)
+        if held:
+            style |= win32.WS_EX_TRANSPARENT
+        else:
+            style &= ~win32.WS_EX_TRANSPARENT
+        if user.SetWindowLongW(self.hwnd, win32.GWL_EXSTYLE, style):
+            self.click_through = held
+            if held and self.drag_offset:
+                self.reset_drag()
+                user.ReleaseCapture()
+
     def check_fullscreen(self, now):
         if now < self.next_screen_check:
             return
@@ -487,6 +508,7 @@ class DesktopPet:
         self.check_fullscreen(time.perf_counter())
         if self.fullscreen_hidden:
             return
+        self.update_click_through()
         if getattr(self, 'chat', None):
             self.chat.poll()
             self.chat.follow()
@@ -1101,6 +1123,10 @@ class DesktopPet:
             if msg == win32.WM_OPEN_CHAT:
                 self.open_chat()
                 return 0
+            if 0x0201 <= msg <= 0x020E and not self.qa_mode:
+                self.update_click_through()
+                if self.click_through:
+                    return 0
             if msg in (0x0200, 0x0201, 0x0203, 0x0205, 0x020A, 0x0100):
                 self.active_until = time.perf_counter() + self.IDLE_AFTER
             if msg in (0x0201, 0x0203):
@@ -1174,6 +1200,9 @@ class DesktopPet:
                 self.stop_walking()
                 return 0
             if msg == 0x0084 and self.hwnd:
+                self.update_click_through()
+                if self.click_through:
+                    return -1
                 x = C.c_short(lparam & 0xFFFF).value - self.x
                 y = C.c_short((lparam >> 16) & 0xFFFF).value - self.y
                 frame = self.displayed_frame

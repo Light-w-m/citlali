@@ -1,7 +1,9 @@
 """Bake smooth, fixed-size Windows cursors from the original Citlali_Animated files."""
 
 import io
+import shutil
 import struct
+import subprocess
 import sys
 from pathlib import Path
 
@@ -81,3 +83,36 @@ def build_cursors(root: Path, stage: Path):
         paths.append(path)
     print(f'Prepared {len(paths)} animated cursors at {CURSOR_SIZE} px', flush=True)
     return paths
+
+
+def build_cursor_guard(root: Path, stage: Path):
+    """Build the small standalone waiter without bundling another Python runtime."""
+    source = root / 'src/citlali_pet/ui/cursor_guard.c'
+    output = stage / 'CitlaliCursorGuard.exe'
+    if shutil.which('cl'):
+        command = [
+            'cl',
+            '/nologo',
+            '/O1',
+            '/MT',
+            str(source),
+            'user32.lib',
+            f'/Fe:{output}',
+            '/link',
+            '/SUBSYSTEM:WINDOWS',
+        ]
+    elif shutil.which('gcc'):
+        command = [
+            'gcc',
+            '-Os',
+            '-s',
+            '-mwindows',
+            '-Wl,--no-insert-timestamp',
+            str(source),
+            '-o',
+            str(output),
+        ]
+    else:
+        raise FileNotFoundError('Building the cursor guard requires x64 MSVC or MinGW-w64 GCC.')
+    subprocess.run(command, cwd=stage, check=True)
+    return output

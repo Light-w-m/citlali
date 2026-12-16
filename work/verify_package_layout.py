@@ -26,6 +26,8 @@ assert 'main' in archive.toc and 'desktop_pet' not in archive.toc
 names = {n.replace('\\', '/'): n for n in archive.toc}
 pack = json.loads(archive.extract(names['assets/pet-frames.json']))
 stage = ROOT / 'work/repaired-assets'
+guard = 'CitlaliCursorGuard.exe'
+assert archive.extract(names['assets/' + guard]) == (stage / guard).read_bytes()
 assert pack == json.loads((stage / 'pet-frames.json').read_text(encoding='utf-8'))
 with (stage / pack['data']).open('rb') as source:
     animation_hash = hashlib.file_digest(source, 'sha256').hexdigest()

@@ -41,9 +41,10 @@ def prepare(check_only=False):
                     raise ValueError(group + ' asset does not match its checksum: ' + name)
     if not check_only:
         from build_compact_pack import build
-        from build_cursor_assets import build_cursors
+        from build_cursor_assets import build_cursor_guard, build_cursors
 
         stage = build(ROOT)
+        build_cursor_guard(ROOT, stage)
         build_cursors(ROOT, stage)
     print(
         'Verified source animations and cursors'

@@ -44,6 +44,11 @@ class CursorTests(unittest.TestCase):
         replacement = patch.object(cursors, 'user')
         self.user = replacement.start()
         self.addCleanup(replacement.stop)
+        guard_start = patch.object(cursors, '_start_guard')
+        self.start_guard = guard_start.start()
+        self.addCleanup(guard_start.stop)
+        self.guard = self.start_guard.return_value
+        self.guard.returncode = 0
         self.user.LoadImageW.side_effect = range(100, 117)
         self.user.LoadCursorW.return_value = 1
         self.user.SetSystemCursor.return_value = True
@@ -64,17 +69,32 @@ class CursorTests(unittest.TestCase):
                 raise RuntimeError('playback')
         self.user.DestroyCursor.assert_not_called()
         self.user.SystemParametersInfoW.assert_called_once_with(0x57, 0, None, 0)
+        self.guard.communicate.assert_called_once_with(b'Q')
 
     def test_qa_runs_leave_the_real_desktop_alone(self):
         with cursors.system_cursors(enabled=False):
             pass
         self.assertEqual(self.user.mock_calls, [])
+        self.start_guard.assert_not_called()
+
+    def test_recovery_unavailable_keeps_windows_pointers_and_runs_pet(self):
+        self.start_guard.side_effect = OSError('guard unavailable')
+        with self.assertLogs(level='WARNING'), cursors.system_cursors(enabled=True):
+            self.start_guard.assert_called_once()
+        self.assertEqual(self.user.mock_calls, [])
+
+    def test_guard_retries_failed_restore(self):
+        self.user.SystemParametersInfoW.return_value = False
+        with self.assertLogs(level='WARNING'), cursors.system_cursors(enabled=True):
+            self.guard.communicate.assert_not_called()
+        self.guard.communicate.assert_called_once_with(b'')
 
     def test_missing_theme_does_not_reset_existing_pointers(self):
         self.user.LoadImageW.side_effect = [None]
         with self.assertLogs(level='WARNING'), cursors.system_cursors(enabled=True):
             self.user.SetSystemCursor.assert_not_called()
         self.user.SystemParametersInfoW.assert_not_called()
+        self.guard.communicate.assert_called_once_with(b'Q')
 
     def test_failed_apply_releases_only_unconsumed_handle_and_rolls_back_before_run(self):
         self.user.SetSystemCursor.side_effect = [True, True, False]

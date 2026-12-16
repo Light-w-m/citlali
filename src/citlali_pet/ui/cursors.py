@@ -2,6 +2,7 @@
 
 import ctypes as C
 import logging
+import subprocess
 import sys
 from contextlib import contextmanager
 from ctypes import wintypes as W
@@ -32,6 +33,7 @@ CURSOR_SIZE = 80
 CURSOR_DIR = RESOURCE_DIR / (
     'assets/cursors' if getattr(sys, 'frozen', False) else 'work/repaired-assets/cursors'
 )
+GUARD = CURSOR_DIR.parent / 'CitlaliCursorGuard.exe'
 IMAGE_CURSOR = 2
 LR_LOADFROMFILE = 0x10
 SPI_SETCURSORS = 0x0057
@@ -44,11 +46,36 @@ def _restore():
     # Reload the user's saved scheme, including any changes made while the pet ran.
     if not user.SystemParametersInfoW(SPI_SETCURSORS, 0, None, 0):
         logging.warning('Could not restore Windows cursors: %s', C.WinError(C.get_last_error()))
+        return False
+    return True
+
+
+def _start_guard():
+    # The child waits for EOF without polling. Only apply the first cursor
+    # after it has confirmed that it owns the recovery mutex.
+    guard = subprocess.Popen(
+        [str(GUARD)],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        creationflags=subprocess.CREATE_NO_WINDOW,
+    )
+    if guard.stdout.read(1) != b'R':
+        guard.communicate()
+        raise OSError(f'Cursor guard failed to start (exit {guard.returncode})')
+    return guard
 
 
 @contextmanager
 def system_cursors(*, enabled):
     if not enabled:
+        yield
+        return
+
+    try:
+        guard = _start_guard()
+    except OSError as error:
+        logging.warning('Keeping Windows cursors, recovery unavailable: %s', error)
         yield
         return
 
@@ -76,10 +103,12 @@ def system_cursors(*, enabled):
             logging.info('Applied %d animated system cursors', applied)
         except OSError as error:
             logging.warning('Could not apply cursor %s: %s', name, error)
-            if applied:
-                _restore()
+            if applied and _restore():
                 applied = 0
         yield
     finally:
-        if applied:
-            _restore()
+        # Send Q only after successful cleanup. EOF lets the guard retry if
+        # the direct Windows call failed, just as it would after a crash.
+        guard.communicate(b'Q' if not applied or _restore() else b'')
+        if guard.returncode:
+            logging.warning('Cursor guard exited with code %s', guard.returncode)

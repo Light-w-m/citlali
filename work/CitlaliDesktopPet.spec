@@ -6,7 +6,7 @@ from PyInstaller.utils.hooks import collect_data_files, copy_metadata
 
 sys.path.insert(0, SPECPATH)
 from build_compact_pack import build
-from build_cursor_assets import build_cursors
+from build_cursor_assets import build_cursor_guard, build_cursors
 from build_stickers import build_stickers
 from prepare_voices import package_voices
 
@@ -20,6 +20,7 @@ datas = [
 ]
 datas += [(str(root / 'assets/app.ico'), 'assets')]
 datas += [(str(path), 'assets/cursors') for path in build_cursors(root, stage)]
+datas += [(str(build_cursor_guard(root, stage)), 'assets')]
 datas += list(build_stickers(root, stage))
 for package in ('ziamath', 'ziafont', 'latex2mathml'):
     datas += collect_data_files(package)

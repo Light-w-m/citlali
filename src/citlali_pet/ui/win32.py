@@ -7,6 +7,9 @@ from ctypes import wintypes as W
 WINDOW_CLASS = 'CitlaliDesktopPetWindow_20261014'
 WINDOW_TITLE = 'Citlali Desktop Pet — 茜特菈莉'
 WM_OPEN_CHAT = 0x8046
+VK_MENU = 0x12  # Both Alt keys.
+GWL_EXSTYLE = -20
+WS_EX_TRANSPARENT = 0x00000020
 
 user = C.WinDLL('user32', use_last_error=True)
 gdi = C.WinDLL('gdi32', use_last_error=True)
@@ -114,6 +117,8 @@ signature(user, 'IsWindowVisible', W.BOOL, W.HWND)
 signature(user, 'IsIconic', W.BOOL, W.HWND)
 signature(user, 'IsZoomed', W.BOOL, W.HWND)
 signature(user, 'GetWindowLongW', W.LONG, W.HWND, C.c_int)
+signature(user, 'SetWindowLongW', W.LONG, W.HWND, C.c_int, W.LONG)
+signature(user, 'GetAsyncKeyState', W.SHORT, C.c_int)
 signature(user, 'GetClassNameW', C.c_int, W.HWND, W.LPWSTR, C.c_int)
 signature(user, 'GetClientRect', W.BOOL, W.HWND, C.POINTER(W.RECT))
 signature(user, 'ClientToScreen', W.BOOL, W.HWND, C.POINTER(W.POINT))
