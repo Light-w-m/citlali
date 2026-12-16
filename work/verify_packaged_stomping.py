@@ -11,7 +11,7 @@ from verify_embedded_motion import verify_motion
 
 ROOT = Path(__file__).resolve().parent.parent
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--exe', type=Path, default=ROOT / 'work' / 'dist' / 'CitlaliDesktopPet.exe')
+parser.add_argument('--exe', type=Path, default=ROOT / 'work' / 'dist' / 'Citlali.exe')
 args = parser.parse_args()
 executable = args.exe.resolve()
 archive = CArchiveReader(str(executable))
@@ -22,7 +22,7 @@ pack = json.loads(archive.extract(names['assets/pet-frames.json']))
 assert all(frame.get('base') is None for frame in pack['animations']['standing']['frames'][:24]), (
     'Idle return can rebuild cold dependencies'
 )
-sticker = ROOT / 'assets' / 'easter-eggs' / 'shake-angry.png'
+sticker = ROOT / 'work/repaired-assets/easter-eggs/shake-angry.png'
 assert archive.extract(names['assets/easter-eggs/shake-angry.png']) == sticker.read_bytes()
 assert sum(name.startswith('assets/expressions/') and name.endswith('.png') for name in names) == 9
 samples = []

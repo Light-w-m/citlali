@@ -8,7 +8,7 @@ from ctypes import wintypes as W
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-exe = ROOT / 'work' / 'dist' / 'CitlaliDesktopPet.exe'
+exe = ROOT / 'work' / 'dist' / 'Citlali.exe'
 import sys
 
 drag_mode = '--drag' in sys.argv

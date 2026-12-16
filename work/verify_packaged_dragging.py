@@ -10,7 +10,7 @@ from verify_embedded_motion import verify_motion
 ROOT = Path(__file__).resolve().parent.parent
 folder = ROOT / 'assets' / 'dragging'
 metadata = json.loads((folder / 'source.json').read_text(encoding='utf-8'))
-archive = CArchiveReader(str(ROOT / 'work' / 'dist' / 'CitlaliDesktopPet.exe'))
+archive = CArchiveReader(str(ROOT / 'work' / 'dist' / 'Citlali.exe'))
 names = {name.replace('\\', '/'): name for name in archive.toc}
 verify_motion(archive, names, 'dragging')
 report = {

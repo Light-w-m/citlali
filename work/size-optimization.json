@@ -1,25 +1,113 @@
 {
-  "initial_exe_bytes": 747442324,
-  "optimized_exe_bytes": 234325517,
-  "exe_reduction_percent": 68.64968580505484,
-  "initial_project_gib_approx": 11.27,
-  "project_bytes_at_measurement": 2516784759,
-  "project_gib_at_measurement": 2.3439384615048766,
-  "directory_bytes": {
-    "[root files]": 280311373,
-    ".git": 23613742,
-    "assets": 437552477,
-    "docs": 221872,
-    "references": 5014034,
-    "release": 601741356,
-    "work": 320616476,
-    "backups": 770992259,
-    "local-media": 76721170
+  "initial_exe_bytes": 352582336,
+  "optimized_exe_bytes": 124315170,
+  "exe_reduction_percent": 64.74,
+  "embedded_bytes": {
+    "before": {
+      "frames": 285411280,
+      "voices": 33016053,
+      "stickers": 13364311,
+      "cursors": 3998838,
+      "other": 16791854
+    },
+    "after": {
+      "frames": 87458955,
+      "voices": 4320482,
+      "stickers": 6980921,
+      "cursors": 3998838,
+      "other": 21555974
+    }
   },
-  "retained_previous_version": "backups/before-compact-20261016-094204",
-  "older_backups_moved_to_recycle_bin_bytes": 4715348677,
-  "regenerable_and_duplicate_bytes_deleted": 1486985149,
-  "git_branches_tags_and_head_preserved": true,
-  "lossless_quality_report": "work/compact-quality-validation.json",
-  "actual_exe_performance_report": "work/compact-runtime-validation.json"
+  "quality_report": "work/compact-quality-validation.json",
+  "benchmark": "work/benchmark_cpu.py",
+  "logical_processors": 18,
+  "scope": "Renderer process, 45 s per run, 100 ms sampling, CPU as percentage of total logical capacity",
+  "measurements": [
+    {
+      "scale": 0.9,
+      "before": {
+        "peak_working_mib": 75.95,
+        "actions": {
+          "standing": {
+            "task_manager_percent": 2.13,
+            "mean_working_mib": 56.3,
+            "rendered_fps": 59.51
+          },
+          "drinking": {
+            "task_manager_percent": 4.64,
+            "mean_working_mib": 59.99,
+            "rendered_fps": 59.94
+          },
+          "reading": {
+            "task_manager_percent": 5.25,
+            "mean_working_mib": 62.99,
+            "rendered_fps": 59.91
+          }
+        }
+      },
+      "after": {
+        "peak_working_mib": 71.94,
+        "actions": {
+          "standing": {
+            "task_manager_percent": 1.92,
+            "mean_working_mib": 57.07,
+            "rendered_fps": 59.63
+          },
+          "drinking": {
+            "task_manager_percent": 4.76,
+            "mean_working_mib": 51.64,
+            "rendered_fps": 59.94
+          },
+          "reading": {
+            "task_manager_percent": 5.46,
+            "mean_working_mib": 56.77,
+            "rendered_fps": 59.9
+          }
+        }
+      }
+    },
+    {
+      "scale": 1.0,
+      "before": {
+        "peak_working_mib": 77.2,
+        "actions": {
+          "standing": {
+            "task_manager_percent": 2.11,
+            "mean_working_mib": 56.54,
+            "rendered_fps": 59.63
+          },
+          "drinking": {
+            "task_manager_percent": 4.61,
+            "mean_working_mib": 60.33,
+            "rendered_fps": 59.94
+          },
+          "reading": {
+            "task_manager_percent": 4.86,
+            "mean_working_mib": 63.85,
+            "rendered_fps": 59.92
+          }
+        }
+      },
+      "after": {
+        "peak_working_mib": 77.94,
+        "actions": {
+          "standing": {
+            "task_manager_percent": 2.44,
+            "mean_working_mib": 58.31,
+            "rendered_fps": 59.63
+          },
+          "drinking": {
+            "task_manager_percent": 4.92,
+            "mean_working_mib": 53.42,
+            "rendered_fps": 59.82
+          },
+          "reading": {
+            "task_manager_percent": 5.62,
+            "mean_working_mib": 58.36,
+            "rendered_fps": 59.86
+          }
+        }
+      }
+    }
+  ]
 }

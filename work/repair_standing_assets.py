@@ -19,8 +19,8 @@ backup = root / 'backups' / 'before-standing-stabilization'
 for name in ['manifest.json'] + [spec['file'] for spec in manifest['animations'].values()]:
     if not (backup / 'assets' / name).exists():
         shutil.copy2(root / 'assets' / name, backup / 'assets' / name)
-if not (backup / 'CitlaliDesktopPet.exe').exists():
-    shutil.copy2(root / 'CitlaliDesktopPet.exe', backup / 'CitlaliDesktopPet.exe')
+if not (backup / 'Citlali.exe').exists():
+    shutil.copy2(root / 'Citlali.exe', backup / 'Citlali.exe')
 repair = StandingMatte(reference_from_video())
 captures = {}
 next_frame = {}

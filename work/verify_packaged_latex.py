@@ -14,7 +14,7 @@ OUTPUT = ROOT / 'work/sources/chat-markdown-20261202'
 
 
 def main():
-    exe = ROOT / 'work/dist/CitlaliDesktopPet.exe'
+    exe = ROOT / 'work/dist/Citlali.exe'
     reports = {}
     for name, directory in (
         ('latex', ROOT / 'work/sources/chat-latex-20261201'),

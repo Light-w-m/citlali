@@ -24,7 +24,7 @@ pairs += [
     for spec in manifest['animations'].values()
 ]
 pairs += [
-    (root / 'work' / 'dist' / 'CitlaliDesktopPet.exe', root / 'CitlaliDesktopPet.exe'),
+    (root / 'work' / 'dist' / 'Citlali.exe', root / 'Citlali.exe'),
     (stage / manifest['animations']['standing']['file'], root / 'standing-preview.webp'),
 ]
 for source, target in pairs:

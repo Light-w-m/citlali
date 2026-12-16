@@ -1,35 +1,15 @@
 {
-  "previous_commit": "7051143abc1ae9f84bddddd89eb13b899a450c76",
-  "runtime_behavior_asts_identical_except_imports_and_app_paths": {
-    "desktop_pet.py": "src/citlali_pet/app.py",
-    "drag_motion.py": "src/citlali_pet/animation/drag_motion.py",
-    "frame_stream.py": "src/citlali_pet/animation/frame_stream.py",
-    "playback.py": "src/citlali_pet/animation/playback.py",
-    "shake_motion.py": "src/citlali_pet/animation/shake_motion.py",
-    "walking.py": "src/citlali_pet/animation/walking.py",
-    "voices.py": "src/citlali_pet/audio/voices.py",
-    "voice_actions.py": "src/citlali_pet/audio/voice_actions.py",
-    "voice_library.py": "src/citlali_pet/audio/voice_library.py",
-    "voice_output.py": "src/citlali_pet/audio/voice_output.py",
-    "expressions.py": "src/citlali_pet/ui/expressions.py",
-    "menu_view.py": "src/citlali_pet/ui/menu_view.py",
-    "pet_menu.py": "src/citlali_pet/ui/pet_menu.py",
-    "pixel_surface.py": "src/citlali_pet/ui/pixel_surface.py"
-  },
-  "root_python_files": [
-    "main.py"
-  ],
-  "animation_data_sha256": "02fcce7d02563d269edcd5ccbe6f7ebaac8f051967dec5f7a31c6f261a6dd80b",
-  "animation_bytes_and_all_frame_indices_unchanged": true,
-  "total_animation_frames": 2556,
-  "entrypoints": [
-    "python main.py",
-    "python -m citlali_pet",
-    "citlali-pet"
-  ],
+  "executable": "Citlali.exe",
+  "executable_bytes": 124315170,
+  "executable_sha256": "1119a139b36bc8458bd29eceaddb1f9630b4edce576a7ae6b2be4500827ebb43",
+  "animation_data_sha256": "5c6176d29cadbdfb44971114129adf9d5993ddf4d8237ed5441387cf5d6b730e",
+  "codec": "webp-avif-444-lossless-alpha",
+  "total_animation_frames": 2546,
+  "embedded_pack_matches_build": true,
   "frozen_namespaced_modules": [
     "citlali_pet.animation.drag_motion",
     "citlali_pet.animation.frame_stream",
+    "citlali_pet.animation.pacing",
     "citlali_pet.animation.playback",
     "citlali_pet.animation.shake_motion",
     "citlali_pet.animation.walking",
@@ -39,28 +19,32 @@
     "citlali_pet.audio.voice_output",
     "citlali_pet.audio.voices",
     "citlali_pet.paths",
+    "citlali_pet.qa",
+    "citlali_pet.ui.chat_image_viewer",
+    "citlali_pet.ui.chat_images",
+    "citlali_pet.ui.chat_latex",
+    "citlali_pet.ui.chat_reactions",
+    "citlali_pet.ui.chat_reply",
+    "citlali_pet.ui.chat_transcript",
+    "citlali_pet.ui.chat_window",
+    "citlali_pet.ui.cursors",
+    "citlali_pet.ui.deepseek",
     "citlali_pet.ui.expressions",
     "citlali_pet.ui.menu_view",
     "citlali_pet.ui.pet_menu",
-    "citlali_pet.ui.pixel_surface"
+    "citlali_pet.ui.pixel_surface",
+    "citlali_pet.ui.win32"
   ],
   "legacy_flat_modules_absent": true,
   "wheel_and_gui_entrypoint_verified": true,
   "frozen_behavior_reports": [
+    "drinking-package-validation.json",
+    "reading-package-validation.json",
+    "exe-dragging-validation.json",
     "walking-package-validation.json",
     "stomp-package-validation.json",
     "standing-package-validation.json",
     "automatic-rotation-validation.json",
     "voice-package-validation.json"
-  ],
-  "installed_executable_bytes": 296861410,
-  "executable_sha256": "d2d826a1dd677ec19dfe6342a34e10f4c8f55e4af9ecfc47b570cbb8b7209d3c",
-  "interactive_window": {
-    "pid": 8700,
-    "visible": true,
-    "layered": true,
-    "app_icon_loaded": true
-  },
-  "preferences_preserved": true,
-  "release_exe_identical": true
+  ]
 }

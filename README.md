@@ -1,7 +1,7 @@
 <h1 align="center">茜特菈莉桌宠</h1>
 
 <p align="center">
-  <a href="https://github.com/Light-w-m/citlali/releases/latest/download/CitlaliDesktopPet.exe">下载 Windows x64 版</a> ·
+  <a href="https://github.com/Light-w-m/citlali/releases/latest/download/Citlali.exe">下载 Windows x64 版</a> ·
   <a href="https://github.com/Light-w-m/citlali/releases">所有版本</a>
 </p>
 
@@ -9,7 +9,7 @@
   <img src="docs/images/cover.jpg" alt="茜特菈莉" width="680">
 </p>
 
-双击 `CitlaliDesktopPet.exe` 即可运行。动作、表情和中文语音都能离线使用。
+双击 `Citlali.exe` 即可运行。动作、表情和中文语音都能离线使用。
 
 - 桌宠运行时自动使用 80×80 的茜特菈莉动画鼠标指针。退出桌宠后恢复 Windows 中保存的指针方案。
 - **右键**切换动作、开启走动、选择表情或调节音量。

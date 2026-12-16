@@ -5,6 +5,7 @@ import ctypes as C
 import hashlib
 import json
 import os
+import statistics
 import subprocess
 import time
 from ctypes import wintypes as W
@@ -12,14 +13,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--exe', type=Path, default=ROOT / 'work/dist/CitlaliDesktopPet.exe')
-parser.add_argument('--label', required=True, choices=('before', 'after'))
+parser.add_argument('--exe', type=Path, default=ROOT / 'work/dist/Citlali.exe')
+reports = parser.add_mutually_exclusive_group(required=True)
+reports.add_argument('--label', choices=('before', 'after'))
+reports.add_argument('--output', type=Path)
 parser.add_argument('--scale', type=float, default=1.3)
 args = parser.parse_args()
 exe = args.exe.resolve()
 settings = exe.parent / 'pet-settings.json'
 saved_settings = settings.read_bytes() if settings.exists() else None
-measurement_settings = (ROOT / 'pet-settings.json').read_bytes()
+preferences = ROOT / 'pet-settings.json'
+measurement_settings = preferences.read_bytes() if preferences.exists() else b'{}'
 settings.write_bytes(measurement_settings)
 kernel = C.WinDLL('kernel32', use_last_error=True)
 user = C.WinDLL('user32', use_last_error=True)
@@ -88,12 +92,12 @@ def find(hwnd, unused):
     return True
 
 
+started = time.perf_counter()
 process = subprocess.Popen(
-    [str(exe), '--qa-seconds', '45', '--qa-scale', str(args.scale)],
+    [str(exe), '--qa-passive', '--qa-seconds', '45', '--qa-scale', str(args.scale)],
     cwd=exe.parent,
     creationflags=subprocess.CREATE_NO_WINDOW,
 )
-started = time.perf_counter()
 samples = []
 try:
     while process.poll() is None:
@@ -147,6 +151,7 @@ report = {
     'scale': args.scale,
     'logical_processors': os.cpu_count(),
     'exe_bytes': exe.stat().st_size,
+    'first_draw_seconds': times[0] - started,
     'settings_sha256': hashlib.sha256(measurement_settings).hexdigest(),
     'automated_window_click_through': True,
     'actions': {},
@@ -162,11 +167,15 @@ for name, start, end in segments:
     elapsed = sum(row[0] for row in measurements)
     cpu = sum(row[1] for row in measurements)
     selected = [row for row in draws if row[0] == name and start + 0.75 < row[2] < end - 0.25]
+    steady = [s for s in samples if max(start + 0.75, times[0] + 3) < s[0] < end - 0.25]
     report['actions'][name] = {
         'measured_seconds': elapsed,
         'cpu_seconds': cpu,
         'one_core_percent': 100 * cpu / elapsed,
         'task_manager_percent': 100 * cpu / elapsed / os.cpu_count(),
+        'mean_working_mib': statistics.mean(s[2] for s in steady) / 1024**2,
+        'peak_working_mib': max(s[2] for s in steady) / 1024**2,
+        'mean_private_mib': statistics.mean(s[3] for s in steady) / 1024**2,
         'rendered_fps': (len(selected) - 1) / (selected[-1][2] - selected[0][2]),
     }
 assert set(report['actions']) == {'standing', 'drinking', 'reading'}
@@ -186,9 +195,8 @@ if args.label == 'after':
         row['cpu_reduction_percent'] = 100 * (
             1 - row['one_core_percent'] / before['actions'][name]['one_core_percent']
         )
-(ROOT / f'work/cpu-{args.label}.json').write_text(
-    json.dumps(report, indent=2) + '\n', encoding='utf-8'
-)
+output = args.output or ROOT / f'work/cpu-{args.label}.json'
+output.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
 print(json.dumps(report, indent=2), flush=True)
 if args.label == 'after':
     assert all(row['rendered_fps'] > 57 for row in report['actions'].values())

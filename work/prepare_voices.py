@@ -12,6 +12,27 @@ from pathlib import Path
 from checksums import digest
 
 
+def package_voices(root):
+    """Use selected originals verbatim. Older source bundles can still supply WAVs."""
+    playback = prepare(root)
+    if playback is None or playback == root / 'assets' / 'voices':
+        return playback
+    output = root / 'work/repaired-assets/voices'
+    output.mkdir(parents=True, exist_ok=True)
+    catalog = json.loads((playback / 'catalog.json').read_text(encoding='utf-8'))
+    for record in catalog['records']:
+        source = playback.parent / record['source_file']
+        target = output / f'{record["id"]:03d}.ogg'
+        if source.suffix.lower() != '.ogg' or digest(source) != record['source_sha256']:
+            raise ValueError('Changed or unsupported voice: ' + source.name)
+        shutil.copyfile(source, target)
+        record.update(file=target.name, bytes=target.stat().st_size, sha256=record['source_sha256'])
+    (output / 'catalog.json').write_text(
+        json.dumps(catalog, ensure_ascii=False, indent=2) + '\n', encoding='utf-8'
+    )
+    return output
+
+
 def prepare(root):
     local = root / 'local-media' / 'citlali-voices-zh-cn'
     if not local.is_dir():

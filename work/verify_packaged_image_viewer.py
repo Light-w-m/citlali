@@ -24,7 +24,7 @@ def normalise(code):
 
 
 def main():
-    exe = ROOT / 'work/dist/CitlaliDesktopPet.exe'
+    exe = ROOT / 'work/dist/Citlali.exe'
     archive = CArchiveReader(str(exe))
     pyz = archive.open_embedded_archive('PYZ.pyz')
     modules = []

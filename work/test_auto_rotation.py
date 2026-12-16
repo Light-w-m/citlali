@@ -5,7 +5,6 @@ import json
 import random
 import sys
 import types
-import wave
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -15,7 +14,7 @@ packaged = '--packaged' in sys.argv
 if packaged:
     from PyInstaller.archive.readers import CArchiveReader
 
-    executable = CArchiveReader(str(ROOT / 'work/dist/CitlaliDesktopPet.exe'))
+    executable = CArchiveReader(str(ROOT / 'work/dist/Citlali.exe'))
     pyz_name = next(name for name, entry in executable.toc.items() if entry[-1] == 'z')
     embedded = executable.open_embedded_archive(pyz_name)
     for name in (
@@ -33,6 +32,7 @@ from citlali_pet.animation.playback import Playback
 from citlali_pet.app import DesktopPet
 from citlali_pet.audio.voice_actions import VoiceActions
 from citlali_pet.audio.voice_library import VoiceLibrary
+from citlali_pet.audio.voice_output import read_voice
 
 manifest = json.loads((ROOT / 'assets/manifest.json').read_text(encoding='utf-8'))
 pet = DesktopPet.__new__(DesktopPet)
@@ -54,8 +54,8 @@ def play(identifier, *, automatic=False):
     global busy_until
     assert automatic and pet.voice_player.current_id is None, 'Automatic line cut an active voice'
     record = pet.voices.get(identifier)
-    with wave.open(str(record['path']), 'rb') as source:
-        seconds = source.getnframes() / source.getframerate() + 0.25
+    channels, rate, pcm = read_voice(record['path'])
+    seconds = len(pcm) / (channels * 2 * rate) + 0.25
     busy_until = now + seconds
     pet.voice_player.current_id = identifier
     event = {

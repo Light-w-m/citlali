@@ -22,7 +22,7 @@ def prepare(import_key=False):
         '@echo off\nchcp 65001 >nul\n'
         f'set "TEMP={root / "tmp"}"\nset "TMP={root / "tmp"}"\n'
         f'set "CITLALI_DEEPSEEK_ROOT={root}"\n'
-        f'start "" "{ROOT / "CitlaliDesktopPet.exe"}" --chat\n'
+        f'start "" "{ROOT / "Citlali.exe"}" --chat\n'
     )
     for name in ('Open Chat.cmd', 'Open DeepSeek.cmd'):
         (root / name).write_text(wrapper, encoding='utf-8')

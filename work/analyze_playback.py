@@ -6,7 +6,7 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parent
 qa_path = root / 'dist' / 'work' / 'playback-qa.json'
-assert qa_path.stat().st_mtime >= (root / 'dist' / 'CitlaliDesktopPet.exe').stat().st_mtime, (
+assert qa_path.stat().st_mtime >= (root / 'dist' / 'Citlali.exe').stat().st_mtime, (
     'QA predates the executable'
 )
 qa = json.loads(qa_path.read_text(encoding='utf-8'))

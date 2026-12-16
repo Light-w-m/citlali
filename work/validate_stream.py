@@ -1,4 +1,4 @@
-"""Verify the packed frames against the original complete lossless animation."""
+"""Compare tile sampling and seeks against full-canvas playback of decoded frames."""
 
 import json
 import sys
@@ -21,18 +21,25 @@ for name, spec in manifest['animations'].items():
     source = ROOT / 'assets' / spec['file']
     expected = (
         index['source_files']['assets/' + spec['file']]['sha256']
-        if index['version'] == 2
+        if index['version'] >= 2
         else index['animations'][name]['source_sha256']
     )
     assert digest(source) == expected
     checked_sizes = 0
+    seeks = {}
     with Image.open(source) as animation:
         for number in range(animation.n_frames):
-            animation.seek(number)
-            rgba = animation.convert('RGBA')
-            assert archive.read(name, number, (560, 480)) == pack_frame(
-                rgba.resize((560, 480), Image.Resampling.LANCZOS)
-            ), (name, number)
+            if index['version'] >= 3:
+                raw, (x, y, right, bottom) = archive._native(name, number)
+                rgba = Image.new('RGBA', archive.canvas)
+                rgba.paste(Image.frombytes('RGBA', (right - x, bottom - y), raw), (x, y))
+            else:
+                animation.seek(number)
+                rgba = animation.convert('RGBA')
+            expected_frame = pack_frame(rgba.resize((560, 480), Image.Resampling.LANCZOS))
+            assert archive.read(name, number, (560, 480)) == expected_frame, (name, number)
+            if number in (0, 1, animation.n_frames // 2, animation.n_frames - 1):
+                seeks[number] = expected_frame
             if number % 71 == 0 or number == animation.n_frames - 1:
                 for size in ((336, 288), (392, 336), (728, 624), (840, 720)):
                     assert archive.read(name, number, size) == pack_frame(
@@ -40,13 +47,10 @@ for name, spec in manifest['animations'].items():
                     ), (name, number, size)
                     checked_sizes += 1
         for number in (animation.n_frames - 1, 0, animation.n_frames // 2, 1):
-            animation.seek(number)
-            assert archive.read(name, number, (560, 480)) == pack_frame(
-                animation.convert('RGBA').resize((560, 480), Image.Resampling.LANCZOS)
-            )
+            assert archive.read(name, number, (560, 480)) == seeks[number]
     report[name] = {
         'frames_verified': animation.n_frames,
-        'pixel_differences': 0,
+        'differences_from_full_canvas_decode': 0,
         'other_sizes_verified': checked_sizes,
         'random_seeks_verified': 4,
     }

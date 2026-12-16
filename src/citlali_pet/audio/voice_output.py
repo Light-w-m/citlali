@@ -3,6 +3,38 @@
 import ctypes as C
 import wave
 from ctypes import wintypes as W
+from pathlib import Path
+
+
+def read_voice(path):
+    """Decode only the selected recording, on the existing voice worker."""
+    path = Path(path)
+    if path.suffix.lower() == '.ogg':
+        import miniaudio
+
+        data = path.read_bytes()
+        info = miniaudio.vorbis_get_info(data)
+        channels, rate, frames = info.nchannels, info.sample_rate, info.num_frames
+        if channels not in (1, 2) or not 0 < frames <= rate * 120:
+            raise ValueError('Expected a short mono/stereo Vorbis voice')
+        pcm = miniaudio.vorbis_read(data).samples.tobytes()
+    else:
+        with wave.open(str(path), 'rb') as source:
+            channels, rate = source.getnchannels(), source.getframerate()
+            frames = source.getnframes()
+            if (
+                source.getcomptype() != 'NONE'
+                or source.getsampwidth() != 2
+                or channels not in (1, 2)
+                or frames > rate * 120
+            ):
+                raise ValueError('Expected a short mono/stereo 16-bit PCM voice')
+            pcm = source.readframes(frames)
+    if not pcm:
+        raise ValueError('Empty voice')
+    if len(pcm) != frames * channels * 2:
+        raise ValueError('Incomplete PCM voice')
+    return channels, rate, pcm
 
 
 class WaveFormat(C.Structure):
@@ -101,22 +133,8 @@ class WaveOutput:
         self.stop()
         if path is None:
             return
-        with wave.open(str(path), 'rb') as source:
-            channels, rate = source.getnchannels(), source.getframerate()
-            if (
-                source.getcomptype() != 'NONE'
-                or source.getsampwidth() != 2
-                or channels not in (1, 2)
-                or source.getnframes() > rate * 120
-            ):
-                raise ValueError('Expected a short mono/stereo 16-bit PCM voice')
-            frames = source.getnframes()
-            pcm = source.readframes(frames)
-        if not pcm:
-            raise ValueError('Empty voice')
+        channels, rate, pcm = read_voice(path)
         alignment = channels * 2
-        if len(pcm) != frames * alignment:
-            raise ValueError('Incomplete PCM voice')
         # Leave the original PCM intact. A short silent tail lets the output
         # device/resampler drain before WHDR_DONE makes the clip releasable.
         pcm += bytes(round(rate * self.TAIL_SECONDS) * alignment)

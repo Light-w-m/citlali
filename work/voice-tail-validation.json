@@ -11,28 +11,28 @@
     {
       "id": 51,
       "source_seconds": 1.5413333333333334,
-      "output_seconds": 1.8135855000000447,
+      "output_seconds": 1.8111184999943362,
       "all_queued_samples_played": 85984,
       "natural_completion_reset_calls": 0
     },
     {
       "id": 66,
       "source_seconds": 1.084,
-      "output_seconds": 1.3545114000007743,
+      "output_seconds": 1.3539983999944525,
       "all_queued_samples_played": 64032,
       "natural_completion_reset_calls": 0
     },
     {
       "id": 3,
       "source_seconds": 9.070666666666666,
-      "output_seconds": 9.323980299999675,
+      "output_seconds": 9.344058499998937,
       "all_queued_samples_played": 447392,
       "natural_completion_reset_calls": 0
     },
     {
       "id": 29,
       "source_seconds": 35.59466666666667,
-      "output_seconds": 35.86263279999912,
+      "output_seconds": 35.8599830000021,
       "all_queued_samples_played": 1720544,
       "natural_completion_reset_calls": 0
     }

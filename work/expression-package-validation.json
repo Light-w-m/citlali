@@ -1,38 +1,63 @@
 {
-  "panic": {
-    "bytes": 1418374,
-    "sha256": "645fd79b4ac160ce981770c0d4bde17f7d175f795e3045168e4941550086ea2c"
-  },
-  "sleep": {
-    "bytes": 1158147,
-    "sha256": "948771a3cf9d67b1f706a06eb3a3c3e02b2f356cd9214621b904dadad2d883f1"
-  },
-  "suspicious": {
-    "bytes": 1488554,
-    "sha256": "547eb115aad4bbf1e586beb07a664382dd72221586a03c84a6026c8ef9bbc1ec"
-  },
-  "hide": {
-    "bytes": 1397039,
-    "sha256": "efe8781c82d220f52c33ad3e5627026cf58432a837e907ccadd035c0faf82c1c"
-  },
-  "wake": {
-    "bytes": 1472648,
-    "sha256": "24188438cdc60cef19010ae333ff78ac0f2e34b5011da5d8c7d0d0cbf94cb9b3"
-  },
-  "blush": {
-    "bytes": 1477808,
-    "sha256": "9bab9fb6601b7ca5fb0c83417e1eb9443f8506745900dbd0b8e2f4f9f3c675c6"
-  },
-  "annoyed": {
-    "bytes": 1174586,
-    "sha256": "d98798abbad02d482d8569cb0268087c6246d98a4de3f512f399fd47475cd9b6"
-  },
-  "hello": {
-    "bytes": 1502116,
-    "sha256": "f9ab1e553546792cba1c2001d616b20c4b3bb369db103a0ab0b2cf52217a7921"
-  },
-  "wink": {
-    "bytes": 1640658,
-    "sha256": "4c8687ef5f591da196da51e1e009d9ddaa0f450a0e537a67f8eff86180e24df8"
+  "pixel_identical_sizes": [
+    74,
+    80,
+    87,
+    101,
+    114,
+    120,
+    128,
+    142,
+    155,
+    160,
+    169,
+    182,
+    196,
+    200,
+    240,
+    280,
+    320
+  ],
+  "stickers": {
+    "panic": {
+      "bytes": 810842,
+      "sha256": "eb7f6e2dcd95ea5fc564d6ca1d00799b454f96844ff3d3b0dd703a594d6f6051"
+    },
+    "sleep": {
+      "bytes": 612920,
+      "sha256": "7458a0a374a804b4fbc343e98376c75a3b45c75266418a47c279a2f175cd6252"
+    },
+    "suspicious": {
+      "bytes": 810262,
+      "sha256": "94368aa0780554fc8fca6b483d8730d8a5f4e36500fab262ef07d1bb4aeea83d"
+    },
+    "hide": {
+      "bytes": 683800,
+      "sha256": "db006f31a17617e0e0af42e7609fb41904de26da71fd6b615950bf33c93e62ae"
+    },
+    "wake": {
+      "bytes": 700035,
+      "sha256": "00d99331ef74ed6ec9586a1cabf63e2e3bd4853aa8229d9a9ed289adb33950e3"
+    },
+    "blush": {
+      "bytes": 710405,
+      "sha256": "0413f1fcdea8bdf16c375b30e1047c8068fe064a63c87b7aee5561d4c3ba9008"
+    },
+    "annoyed": {
+      "bytes": 611779,
+      "sha256": "4fc920b061534d608a02fa39c0586d8aab802a5d507aaf3dd7a1c60b00d5c9e8"
+    },
+    "hello": {
+      "bytes": 770647,
+      "sha256": "1cbc5f523349e30d24f3fac907dd06dd9d268b79253772e0258d2e75284596b0"
+    },
+    "wink": {
+      "bytes": 506324,
+      "sha256": "bd217ad41574f7a2e2920d780effde08af815bd115eb4f879b9b8be9158c5bc1"
+    },
+    "shake_angry": {
+      "bytes": 763479,
+      "sha256": "4b79884a6c6c2d8171364ed16f0a0ea03599d4cbb5196d29eded5a10f1ff309c"
+    }
   }
 }

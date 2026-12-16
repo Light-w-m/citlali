@@ -1,4 +1,4 @@
-"""Bounded, asynchronous playback of lossless animation packs."""
+"""Bounded, asynchronous playback of native-size transparent animation packs."""
 
 from __future__ import annotations
 
@@ -11,13 +11,15 @@ from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-# Register the required decoder directly; opening the first WebP must not load
-# every unrelated Pillow format (and their native libraries) into the pet.
+# Register the idle codec without loading the motion decoder at startup.
 from PIL import (
     Image,
     ImageChops,
     WebPImagePlugin,  # noqa: F401
 )
+
+SEQUENCE_CODEC = 'webp-avif-444-lossless-alpha'
+SEQUENCE_LENGTH = 16
 
 
 class _ObsoleteFrame(Exception):
@@ -57,7 +59,11 @@ def resize_native(pixels, box, canvas, size):
     """
     _check_required()
     x, y, right, bottom = box
-    tile = Image.frombytes('RGBA', (right - x, bottom - y), pixels)
+    tile = (
+        pixels
+        if isinstance(pixels, Image.Image)
+        else Image.frombuffer('RGBA', (right - x, bottom - y), pixels, 'raw', 'RGBA', 0, 1)
+    )
     if size == canvas:
         result = pack_frame(tile)
         result['offset'] = (x + result['offset'][0], y + result['offset'][1])
@@ -140,9 +146,10 @@ class FrameArchive:
     def __init__(self, path):
         path = Path(path)
         data = json.loads(path.read_text(encoding='utf-8'))
-        if data['version'] not in (1, 2):
+        if data['version'] not in (1, 2, 3):
             raise ValueError('Unsupported frame archive')
-        if data['version'] == 2 and data.get('codec') != 'webp-lossless-native-delta':
+        codecs = {2: 'webp-lossless-native-delta', 3: SEQUENCE_CODEC}
+        if data['version'] in codecs and data.get('codec') != codecs[data['version']]:
             raise ValueError('Unsupported compact frame codec')
         self.path = path.parent / data['data']
         if self.path.stat().st_size != data['data_bytes']:
@@ -152,6 +159,7 @@ class FrameArchive:
         self.animations = {}
         self.sources = {}
         self.formats = {}
+        self.sequences = OrderedDict()
         self.raw_cache = OrderedDict()
         self.raw_cache_bytes = self.peak_raw_cache_bytes = 0
         self.raw_lock = threading.RLock()
@@ -180,7 +188,77 @@ class FrameArchive:
         self.sources.update(other.sources)
         self.formats.update(other.formats)
 
+    def _remember(self, key, tile, box, limit=12):
+        result = tile, box
+        self.raw_cache[key] = result
+        self.raw_cache_bytes += tile.width * tile.height * 4
+        while len(self.raw_cache) > limit or self.raw_cache_bytes > 16 * 1024 * 1024:
+            _, (old, _) = self.raw_cache.popitem(last=False)
+            self.raw_cache_bytes -= old.width * old.height * 4
+        # A prefetched clip may outlive its raw tiles. Keep its reader at
+        # the next frame until the transition ends or is cancelled.
+        if self.sequences:
+            active = getattr(_decode_state, 'active', ())
+            for reader in tuple(self.sequences):
+                if reader[0] not in active and not any(n == reader[0] for n, _ in self.raw_cache):
+                    del self.sequences[reader]
+        self.peak_raw_cache_bytes = max(self.peak_raw_cache_bytes, self.raw_cache_bytes)
+        return result
+
+    def _sequence(self, name, number, frame):
+        offset, length = frame['native'][:2]
+        index, left, top = frame['sequence']
+        key = name, offset
+        if key not in self.sequences:
+            # Use the same decoder as Pillow's AVIF plugin. Its contiguous
+            # RGBA buffer can be viewed directly without another full-frame copy.
+            from PIL import _avif
+
+            # Two active readers cover the current motion and transition prefetch.
+            if len(self.sequences) >= 2:
+                self.sequences.popitem(last=False)
+            with self.sources[name].open('rb') as source:
+                source.seek(offset)
+                reader = _avif.AvifDecoder(source.read(length), 'auto', 1)
+            self.sequences[key] = reader, 0
+        self.sequences.move_to_end(key)
+        reader, cursor = self.sequences[key]
+        (width, height), count, mode, *_ = reader.get_info()
+        if mode != 'RGBA' or not 0 <= index < count <= SEQUENCE_LENGTH or index > number:
+            raise ValueError('Invalid animation sequence')
+        # Three workers can acquire raw_lock out of order. Save intermediate
+        # tiles so a slightly late worker never has to rewind the whole clip.
+        start = max(index - 2, cursor) if cursor <= index else index
+        for i in range(start, index + 1):
+            _check_required()
+            n = number - index + i
+            record = self.animations[name]['frames'][n]
+            x, y, right, bottom = record['native'][2:]
+            if (
+                record.get('sequence') != [i, left, top]
+                or record['native'][:2] != [offset, length]
+                or not left <= x < right <= left + width
+                or not top <= y < bottom <= top + height
+            ):
+                raise ValueError('Invalid sequence tile')
+            data = reader.get_frame(i)[0]
+            self.sequences[key] = reader, i + 1
+            if (name, n) not in self.raw_cache:
+                image = Image.frombuffer('RGBA', (width, height), data, 'raw', 'RGBA', 0, 1)
+                tile = image.crop((x - left, y - top, right - left, bottom - top))
+                # Keep the three workers' tiles. During transition prefetch the
+                # next three poses must not evict the outgoing decoder mid-clip.
+                limit = 6 if n < 3 else 3
+                self._remember((name, n), tile, (x, y, right, bottom), limit=limit)
+        if index + 1 == count:
+            del self.sequences[key]
+        return self.raw_cache[name, number]
+
     def _native(self, name, number):
+        image, box = self._tile(name, number)
+        return image.tobytes(), box
+
+    def _tile(self, name, number):
         # A short dependency chain shares its native bytes between neighboring
         # reads. Keep this cache bounded, including when resizing or warming a
         # different animation. Resizing runs outside the decoder lock.
@@ -194,6 +272,12 @@ class FrameArchive:
                 self.raw_cache.move_to_end(key)
                 return self.raw_cache[key]
             frame = self.animations[name]['frames'][number]
+            if 'sequence' in frame:
+                # Drop the idle loop only once a long action is underway, never
+                # on a speculative prefetch or a short drag/stomp interruption.
+                if name in ('drinking', 'reading') and number >= 8 and self.loop_cache.bytes:
+                    self.loop_cache.clear()
+                return self._sequence(name, number, frame)
             offset, length, x, y, right, bottom = frame['native']
             with self.sources[name].open('rb') as source:
                 source.seek(offset)
@@ -213,22 +297,11 @@ class FrameArchive:
                     or frame['depth'] != self.animations[name]['frames'][base].get('depth', 0) + 1
                 ):
                     raise ValueError('Invalid compact frame dependency')
-                previous, box = self._native(name, base)
+                previous, box = self._tile(name, base)
                 aligned = Image.new('RGBA', tile.size)
-                aligned.paste(
-                    Image.frombytes('RGBA', (box[2] - box[0], box[3] - box[1]), previous),
-                    (box[0] - x, box[1] - y),
-                )
+                aligned.paste(previous, (box[0] - x, box[1] - y))
                 tile = ImageChops.add_modulo(tile, aligned)
-            pixels = tile.tobytes()
-            result = pixels, (x, y, right, bottom)
-            self.raw_cache[key] = result
-            self.raw_cache_bytes += len(pixels)
-            while len(self.raw_cache) > 12 or self.raw_cache_bytes > 16 * 1024 * 1024:
-                _, old = self.raw_cache.popitem(last=False)
-                self.raw_cache_bytes -= len(old[0])
-            self.peak_raw_cache_bytes = max(self.peak_raw_cache_bytes, self.raw_cache_bytes)
-            return result
+            return self._remember(key, tile, (x, y, right, bottom))
 
     def read(self, name, number, size):
         _check_required()
@@ -246,8 +319,8 @@ class FrameArchive:
 
     def _read_frame(self, name, number, size):
         _check_required()
-        if self.formats[name] == 2:
-            pixels, box = self._native(name, number)
+        if self.formats[name] >= 2:
+            pixels, box = self._tile(name, number)
             return resize_native(pixels, box, self.canvas, size)
         display = size == self.display_canvas
         record = self.animations[name]['frames'][number]['display' if display else 'native']
@@ -316,10 +389,10 @@ class FrameStream:
             self.condition.notify_all()
 
     def prefetch(self, keys=()):
-        """Warm up to three transition frames alongside the current animation."""
+        """Share the 12 slots between incoming and outgoing frames."""
         keys = tuple(dict.fromkeys(self._key(*key) for key in keys))
-        if len(keys) > 3:
-            raise ValueError('At most three transition frames may be warmed')
+        if len(keys) > 8:
+            raise ValueError('Keep four slots available for the active animation')
         with self.condition:
             if keys != self.warm:
                 self.warm = keys
@@ -379,7 +452,7 @@ class FrameStream:
         count = self.frame_counts[name]
         # Keep the imminent deadlines ahead of speculative transition reads.
         active = [(name, (start + i) % count, size) for i in range(9)]
-        return list(dict.fromkeys([*active[:3], *self.warm, *active[3:]]))
+        return list(dict.fromkeys([*active[:3], *self.warm, *active[3:]]))[:12]
 
     def _wake(self, future):
         with self.condition:
@@ -390,6 +463,8 @@ class FrameStream:
             with self.condition:
                 return not self.stopped and generation == self.generation and key in self._desired()
 
+        with self.condition:
+            _decode_state.active = {name for name, _, _ in self._desired()}
         _decode_state.required = required
         try:
             _check_required()
@@ -398,6 +473,7 @@ class FrameStream:
             return frame
         finally:
             del _decode_state.required
+            del _decode_state.active
 
     def _work(self):
         pending = {}

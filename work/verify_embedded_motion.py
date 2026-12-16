@@ -24,7 +24,10 @@ def verify_motion(archive, names, motion):
         stage = ROOT / 'work/repaired-assets'
         index = json.loads(archive.extract(names['assets/pet-frames.json']))
         assert index == json.loads((stage / 'pet-frames.json').read_text(encoding='utf-8'))
-        assert index['version'] == 2 and index['codec'] == 'webp-lossless-native-delta'
+        assert (index['version'], index['codec']) in (
+            (2, 'webp-lossless-native-delta'),
+            (3, 'webp-avif-444-lossless-alpha'),
+        )
         payload = archive.extract(names['assets/' + index['data']])
         assert len(payload) == index['data_bytes']
         assert hashlib.sha256(payload).hexdigest() == digest(stage / index['data'])

@@ -72,6 +72,22 @@ class TransitionTests(unittest.TestCase):
         self.assertEqual(motion.weight, 1)
         self.assertIs(motion.blend(frame, (12, 4)), frame)
 
+    def test_stomp_keeps_only_visible_outgoing_drag_poses_across_loop(self):
+        pet = app.DesktopPet.__new__(app.DesktopPet)
+        pet.width, pet.height = 560, 480
+        pet.drag_motion = SimpleNamespace(elapsed=78 / 60)
+        pet.stomp_motion = StompMotion()
+        pet.animations = {
+            'dragging': {
+                'frames': range(80),
+                'endpoints': [(n + 1) / 60 for n in range(80)],
+                'duration': 80 / 60,
+            }
+        }
+        self.assertEqual([k[1] for k in pet.drag_keys(0)], [78, 79, 0, 1, 2, 3])
+        pet.stomp_motion.elapsed = 0.09
+        self.assertEqual(pet.drag_keys(0.017), [])
+
     def test_next_main_action_is_warmed_before_boundary_without_advancing_clock(self):
         pet = app.DesktopPet.__new__(app.DesktopPet)
         pet.width, pet.height = 560, 480

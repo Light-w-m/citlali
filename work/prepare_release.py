@@ -8,6 +8,7 @@ import zipfile
 from pathlib import Path
 
 from checksums import digest
+from prepare_voices import package_voices
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -33,18 +34,15 @@ def prepare(executable: Path, output: Path = ROOT / 'release'):
     (assets / 'source-checksums.json').write_text(
         json.dumps({'version': 1, 'files': files}, indent=2) + '\n', encoding='utf-8'
     )
-    destination = output / 'CitlaliDesktopPet.exe'
+    destination = output / 'Citlali.exe'
     shutil.copy2(executable, destination)
     executable_hash = digest(executable)
     assert digest(destination) == executable_hash, 'Executable copy differs'
     archive = output / 'CitlaliDesktopPet-source-assets.zip'
     names = list(files) + ['manifest.json', 'source-checksums.json']
-    voice_root = ROOT / 'local-media' / 'citlali-voices-zh-cn'
-    voices = voice_root / '_playback' if voice_root.is_dir() else assets / 'voices'
+    voices = package_voices(ROOT)
     voice_catalog = (
-        json.loads((voices / 'catalog.json').read_text(encoding='utf-8'))
-        if (voices / 'catalog.json').is_file()
-        else None
+        json.loads((voices / 'catalog.json').read_text(encoding='utf-8')) if voices else None
     )
     extra = (
         {
@@ -100,7 +98,7 @@ def prepare(executable: Path, output: Path = ROOT / 'release'):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--exe', type=Path, default=ROOT / 'CitlaliDesktopPet.exe')
+    parser.add_argument('--exe', type=Path, default=ROOT / 'Citlali.exe')
     parser.add_argument('--output', type=Path, default=ROOT / 'release')
     args = parser.parse_args()
     prepare(args.exe.resolve(), args.output.resolve())

@@ -11,7 +11,7 @@ from PyInstaller.archive.readers import CArchiveReader
 from checksums import digest
 
 ROOT = Path(__file__).resolve().parent.parent
-exe = ROOT / 'work/dist/CitlaliDesktopPet.exe'
+exe = ROOT / 'work/dist/Citlali.exe'
 archive = CArchiveReader(str(exe))
 names = {n.replace('\\', '/'): n for n in archive.toc}
 metadata = json.loads((ROOT / 'assets/walking/source.json').read_text(encoding='utf-8'))
@@ -29,7 +29,8 @@ for direction in ('left', 'right'):
     frames = pack['animations']['walking_' + direction]['frames']
     assert len(frames) == detail['output_frames']
     assert sum(f['ms'] for f in frames) == detail['duration_ms']
-    assert all(f['base'] is None for f in frames)
+    assert all(f.get('base') is None for f in frames)
+    assert 'sequence' not in frames[0] and 'sequence' not in frames[-1]
 for name, expected in metadata['files'].items():
     assert pack['source_files']['assets/walking/' + name] == expected
 samples = []

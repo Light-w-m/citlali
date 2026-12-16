@@ -9,7 +9,7 @@ from ctypes import wintypes as W
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-EXE = ROOT / 'work/dist/CitlaliDesktopPet.exe'
+EXE = ROOT / 'work/dist/Citlali.exe'
 user = C.WinDLL('user32', use_last_error=True)
 kernel = C.WinDLL('kernel32', use_last_error=True)
 callback = C.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)

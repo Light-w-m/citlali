@@ -18,7 +18,7 @@ packaged = '--packaged' in sys.argv
 if packaged:
     from PyInstaller.archive.readers import CArchiveReader
 
-    executable = CArchiveReader(str(ROOT / 'work' / 'dist' / 'CitlaliDesktopPet.exe'))
+    executable = CArchiveReader(str(ROOT / 'work' / 'dist' / 'Citlali.exe'))
     pyz_name = next(name for name, entry in executable.toc.items() if entry[-1] == 'z')
     embedded = executable.open_embedded_archive(pyz_name)
     module = types.ModuleType('citlali_pet.audio.voice_output')
@@ -26,7 +26,7 @@ if packaged:
     exec(embedded.extract('citlali_pet.audio.voice_output'), module.__dict__)
     sys.modules['citlali_pet.audio.voice_output'] = module
 from citlali_pet.audio.voice_library import VoiceLibrary
-from citlali_pet.audio.voice_output import WaveHeader, WaveOutput
+from citlali_pet.audio.voice_output import WaveHeader, WaveOutput, read_voice
 from citlali_pet.audio.voices import VoicePlayer
 
 
@@ -84,14 +84,23 @@ class FakeAPI:
 
 
 library = VoiceLibrary(ROOT, ROOT)
+if packaged:
+    # Exercise the actual embedded recordings, even with local WAV overrides.
+    recordings = tempfile.TemporaryDirectory()
+    root = Path(recordings.name)
+    folder = root / 'assets/voices'
+    folder.mkdir(parents=True)
+    for name in executable.toc:
+        if name.replace('\\', '/').startswith('assets/voices/'):
+            (folder / Path(name).name).write_bytes(executable.extract(name))
+    library = VoiceLibrary(root, root)
+    assert library.records
 api = FakeAPI()
 with patch('citlali_pet.audio.voice_output.C.WinDLL', return_value=api):
     output = WaveOutput()
 for record in library.records:
-    with wave.open(str(record['path']), 'rb') as source:
-        pcm = source.readframes(source.getnframes())
-        alignment = source.getnchannels() * 2
-        padding = round(source.getframerate() * output.TAIL_SECONDS) * alignment
+    channels, rate, pcm = read_voice(record['path'])
+    padding = round(rate * output.TAIL_SECONDS) * channels * 2
     output(record['path'])
     queued = C.string_at(output.header.data, output.header.length)
     assert queued == pcm + bytes(padding), f'PCM was changed or truncated: {record["id"]}'
@@ -182,6 +191,8 @@ try:
             print(json.dumps(row), flush=True)
 finally:
     player.close()
+    if packaged:
+        recordings.cleanup()
 
 report = {
     'all_retained_pcm_preserved': len(library.records),

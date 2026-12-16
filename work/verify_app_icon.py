@@ -16,7 +16,7 @@ from checksums import digest
 
 ROOT = Path(__file__).resolve().parent.parent
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--exe', type=Path, default=ROOT / 'work/dist/CitlaliDesktopPet.exe')
+parser.add_argument('--exe', type=Path, default=ROOT / 'work/dist/Citlali.exe')
 args = parser.parse_args()
 exe = args.exe.resolve()
 icon = (ROOT / 'assets/app.ico').read_bytes()

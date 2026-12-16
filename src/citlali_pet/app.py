@@ -274,7 +274,20 @@ class DesktopPet:
         # Only startup, explicit seeks and surface recreation may block.
         # On a cold read keep the old surface and retry without consuming
         # the next media frame or blocking mouse and keyboard messages.
-        read = self.stream.try_get if realtime else self.stream.get
+        next_request = None
+
+        def read(name, number, canvas):
+            nonlocal next_request
+            if not realtime:
+                return self.stream.get(name, number, canvas)
+            ready = self.stream.peek(name, number, canvas)
+            if ready is None:
+                return self.stream.try_get(name, number, canvas)
+            # Submit a ready frame to Windows before waking the decoder. A
+            # native AVIF read can otherwise delay presentation by several ms.
+            next_request = name, number, canvas
+            return ready
+
         self.waiting_for_frame = True
         render_start = time.perf_counter()
         self.frame_index = index
@@ -316,7 +329,7 @@ class DesktopPet:
             )
             render_name = 'stomping'
             base = None
-            if self.stomp_motion.elapsed < self.stomp_motion.FADE_IN and self.drag_motion.visible:
+            if self.stomp_motion.weight < 0.5 and self.drag_motion.visible:
                 drag_index = self.drag_index()
                 outgoing = self.stream.peek('dragging', drag_index, size)
                 if outgoing is not None:
@@ -390,6 +403,8 @@ class DesktopPet:
             self.chat.follow()
         if self.qa_mode:
             self.qa.record_frame(self, render_name, render_index, render_start)
+        if next_request is not None:
+            self.stream.request(*next_request)
 
     def switch(self, name, automatic=False):
         if self.walking.visible:
@@ -418,9 +433,10 @@ class DesktopPet:
             dt = 0.0
             self.cold_retries += 1
         elif dt > 0.003:
-            # Under load, advance through at most one deadline. A late
-            # wake may borrow 3 ms from the next frame, never a whole pose.
-            dt = min(dt, self.next_deadline() - self.last_tick + 0.003)
+            # Advance through at most one deadline. Allow the walking clock
+            # to recover a little more of a late turn without skipping a pose.
+            slack = 0.006 if self.walking.visible else 0.003
+            dt = min(dt, self.next_deadline() - self.last_tick + slack)
         self.last_tick = now
         if self.qa_mode:
             if self.qa.finished(now - self.started):
@@ -456,9 +472,9 @@ class DesktopPet:
                     dt = 0
                     self.play_stomp_voice()
             if not stomp.preparing:
-                if stomp.elapsed < stomp.FADE_IN and self.drag_motion.visible:
+                if stomp.weight < 0.5 and self.drag_motion.visible:
                     self.drag_motion.active = True
-                    self.stream.prefetch(self.drag_keys(self.drag_motion.elapsed + dt))
+                    self.stream.prefetch(self.drag_keys(dt))
                 elif stomp.elapsed >= stomp.duration - stomp.FADE_OUT - stomp.RETURN_PRELOAD:
                     keys = self.return_keys(dt)
                     self.stream.prefetch(keys)
@@ -597,8 +613,12 @@ class DesktopPet:
         if walk.active:
             other = 'walking_right' if walk.direction < 0 else 'walking_left'
             edge_distance = walk.x - walk.left if walk.direction < 0 else walk.right - walk.x
-            if edge_distance < walk.speed * 0.5:
-                self.stream.prefetch([(other, i, size) for i in range(3)])
+            seconds_to_edge = edge_distance / walk.speed
+            if seconds_to_edge < 0.5:
+                # Stagger work across the approach instead of decoding the
+                # entire incoming stride just as the pet turns.
+                count = min(6, 1 + int((0.5 - seconds_to_edge) / 0.075))
+                self.stream.prefetch([(other, i, size) for i in range(count)])
             else:
                 self.stream.prefetch()
         previous_weight = walk.weight
@@ -669,12 +689,20 @@ class DesktopPet:
             len(animation['frames']) - 1,
         )
 
-    def drag_keys(self, position):
+    def drag_keys(self, dt):
+        # Only the first half of a stomp fade displays the outgoing pose.
+        # Pin that short run before the new plan evicts the prepared drag
+        # frames. Re-seeking the old clip mid-fade blocks both decoders.
+        remaining = self.stomp_motion.FADE_IN * 0.5 - self.stomp_motion.elapsed - dt
+        if remaining <= 0:
+            return []
         animation = self.animations['dragging']
+        position = self.drag_motion.elapsed + dt
         start = bisect_right(animation['endpoints'], position % animation['duration'])
+        count = math.ceil(remaining * len(animation['frames']) / animation['duration'])
         return [
             ('dragging', (start + i) % len(animation['frames']), (self.width, self.height))
-            for i in range(3)
+            for i in range(min(8, count))
         ]
 
     def return_keys(self, seconds):

@@ -40,7 +40,7 @@
 
 设置默认保存在 `D:\AI\DeepSeek\data\pet-chat.json`，使用 Windows DPAPI 加密，绑定当前 Windows 账号。密钥不写入源码、EXE、聊天内容或日志。也支持启动环境中的 `DEEPSEEK_API_KEY`，优先使用加密设置。已有的本机 DeepSeek Key 已迁移到这个独立的聊天配置。
 
-本机的旧 Harness 服务已停止，桌宠不再启动或连接它。旧的 `--deepseek` 启动参数也只打开原生文字聊天面板。独立聊天入口是 `CitlaliDesktopPet.exe --chat`，`D:\AI\DeepSeek\Open Chat.cmd` 和原有的 `Open DeepSeek.cmd` 均指向该入口。再次打开入口会唤起当前桌宠的面板，不会再启动一只桌宠。
+本机的旧 Harness 服务已停止，桌宠不再启动或连接它。旧的 `--deepseek` 启动参数也只打开原生文字聊天面板。独立聊天入口是 `Citlali.exe --chat`，`D:\AI\DeepSeek\Open Chat.cmd` 和原有的 `Open DeepSeek.cmd` 均指向该入口。再次打开入口会唤起当前桌宠的面板，不会再启动一只桌宠。
 
 如需在其他位置保存设置，可以在启动前设置 `CITLALI_DEEPSEEK_ROOT`。源码准备脚本为 `python work/prepare_chat.py`；它只创建本机配置目录和快捷启动文件，不安装 CLI 或智能体。
 

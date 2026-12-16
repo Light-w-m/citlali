@@ -1,4 +1,4 @@
-"""Build a pixel-exact native-only pack with short lossless WebP delta chains."""
+"""Keep idle and cuts lossless, and encode short motion sequences with exact alpha."""
 
 import io
 import json
@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'src'))
 from PIL import Image, ImageChops
 
-from citlali_pet.animation.frame_stream import FrameArchive
+from citlali_pet.animation.frame_stream import SEQUENCE_CODEC, SEQUENCE_LENGTH, FrameArchive
 
 GROUP = 8
 STANDING_ENTRY_KEYS = 24  # Cover the full .24-second return and its decoder lookahead.
@@ -83,6 +83,82 @@ def source_frames(root, manifest, name):
                 yield frame['ms'], zlib.decompress(source.read(length)), tuple(box)
 
 
+def encode_sequence(group):
+    # Keep each source tile at its original canvas position, even as bounds move.
+    left = min(box[0] for _, _, box in group)
+    top = min(box[1] for _, _, box in group)
+    right = max(box[2] for _, _, box in group)
+    bottom = max(box[3] for _, _, box in group)
+    images = []
+    for _, raw, (x, y, r, b) in group:
+        tile = Image.frombytes('RGBA', (r - x, b - y), raw)
+        # RGB outside the silhouette can contain unrelated capture noise.
+        tile.paste((0, 0, 0, 0), mask=tile.getchannel('A').point([255] + [0] * 255))
+        image = Image.new('RGBA', (right - left, bottom - top))
+        image.paste(tile, (x - left, y - top))
+        images.append(image)
+    buffer = io.BytesIO()
+    images[0].save(
+        buffer,
+        format='AVIF',
+        save_all=True,
+        append_images=images[1:],
+        duration=[ms for ms, _, _ in group],
+        quality=85,
+        subsampling='4:4:4',
+        speed=4,
+        max_threads=1,
+        advanced={'alpha:lossless': '1'},
+    )
+    return buffer.getvalue(), left, top
+
+
+def motion_groups(source):
+    # Reserve both endpoints for lossless WebP, including shared transitions.
+    yield [next(source)]
+    group = []
+    for frame in source:
+        group.append(frame)
+        if len(group) > SEQUENCE_LENGTH:
+            yield group[:-1]
+            group = group[-1:]
+    if len(group) > 1:
+        yield group[:-1]
+    if group:
+        yield group[-1:]
+
+
+def write_motion(packed, pool, source):
+    frames, jobs = [], deque()
+
+    def write_group():
+        records, job = jobs.popleft()
+        if len(records) == 1:
+            payload, _ = job.result()
+        else:
+            payload, left, top = job.result()
+        offset = packed.tell()
+        packed.write(payload)
+        for i, (ms, box) in enumerate(records):
+            record = {'ms': ms, 'native': [offset, len(payload), *box]}
+            if len(records) > 1:
+                record['sequence'] = [i, left, top]
+            frames.append(record)
+
+    for group in motion_groups(source):
+        if len(group) == 1:
+            _, raw, box = group[0]
+            job = pool.submit(encode, 0, raw, box, None, None)
+        else:
+            job = pool.submit(encode_sequence, group)
+        jobs.append(([(ms, box) for ms, _, box in group], job))
+        if len(jobs) >= 8:
+            write_group()
+    while jobs:
+        write_group()
+    return frames
+
+
 def write_one(packed, jobs, frames):
     number, ms, box, future = jobs.popleft()
     encoded, delta = future.result()
@@ -98,6 +174,20 @@ def write_one(packed, jobs, frames):
     frames.append(record)
 
 
+def write_idle(packed, pool, source):
+    frames, jobs = [], deque()
+    previous = previous_box = None
+    for number, (ms, raw, box) in enumerate(source):
+        key = 0 if number < STANDING_ENTRY_KEYS else number
+        jobs.append((number, ms, box, pool.submit(encode, key, raw, box, previous, previous_box)))
+        previous, previous_box = raw, box
+        if len(jobs) >= 8:
+            write_one(packed, jobs, frames)
+    while jobs:
+        write_one(packed, jobs, frames)
+    return frames
+
+
 def build(root=ROOT, output=None):
     output = output or root / 'work' / 'repaired-assets'
     output.mkdir(parents=True, exist_ok=True)
@@ -107,7 +197,7 @@ def build(root=ROOT, output=None):
         current = json.loads(existing.read_text(encoding='utf-8'))
         data = output / current['data']
         if (
-            current.get('version') == 2
+            current.get('version') == 3
             and current.get('source_files') == signature
             and data.is_file()
             and data.stat().st_size == current['data_bytes']
@@ -116,14 +206,14 @@ def build(root=ROOT, output=None):
             return output
     manifest = json.loads((root / 'assets/manifest.json').read_text(encoding='utf-8'))
     index = {
-        'version': 2,
-        'codec': 'webp-lossless-native-delta',
+        'version': 3,
+        'codec': SEQUENCE_CODEC,
         'canvas': manifest['canvas'],
         'display_canvas': manifest['display_canvas'],
         'data': 'pet-frames.bin',
         'animations': {},
         'source_files': signature,
-        'max_dependency_depth': GROUP - 1,
+        'max_dependency_depth': SEQUENCE_LENGTH - 1,
     }
     temporary = output / 'pet-frames.part.bin'
     with temporary.open('wb') as packed, ThreadPoolExecutor(max_workers=6) as pool:
@@ -134,32 +224,8 @@ def build(root=ROOT, output=None):
             'walking_left',
             'walking_right',
         ):
-            frames = []
-            jobs = deque()
-            previous = previous_box = None
-            for number, (ms, raw, box) in enumerate(source_frames(root, manifest, name)):
-                # The reaction and first idle frames overlap during recovery.
-                # Keep both sides independent: rebuilding an evicted idle
-                # dependency chain otherwise stalls the last reaction frames.
-                independent = (
-                    name == 'stomping'
-                    or name.startswith('walking_')
-                    or (name == 'standing' and number < STANDING_ENTRY_KEYS)
-                )
-                key_number = 0 if independent else number
-                jobs.append(
-                    (
-                        number,
-                        ms,
-                        box,
-                        pool.submit(encode, key_number, raw, box, previous, previous_box),
-                    )
-                )
-                previous, previous_box = raw, box
-                if len(jobs) >= 8:
-                    write_one(packed, jobs, frames)
-            while jobs:
-                write_one(packed, jobs, frames)
+            writer = write_idle if name == 'standing' else write_motion
+            frames = writer(packed, pool, source_frames(root, manifest, name))
             index['animations'][name] = {'frames': frames}
             print(
                 f'{name}: {len(frames)} frames, cumulative {packed.tell() / 1024**2:.1f} MiB',
@@ -176,7 +242,7 @@ def build(root=ROOT, output=None):
     (output / 'manifest.json').write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf-8'
     )
-    print(f'Lossless compact pack complete: {index["data_bytes"] / 1024**2:.1f} MiB', flush=True)
+    print(f'Compact pack complete: {index["data_bytes"] / 1024**2:.1f} MiB', flush=True)
     return output
 
 

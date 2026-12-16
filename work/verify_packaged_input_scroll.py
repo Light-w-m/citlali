@@ -204,7 +204,7 @@ def verify(exe, output, baseline=False):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--exe', type=Path, default=ROOT / 'work/dist/CitlaliDesktopPet.exe')
+    parser.add_argument('--exe', type=Path, default=ROOT / 'work/dist/Citlali.exe')
     parser.add_argument(
         '--output', type=Path, default=ROOT / 'work/chat-input-package-validation.json'
     )

@@ -1,5 +1,6 @@
 {
   "embedded_voices": 34,
   "selection_matches": true,
-  "all_pcm_wav_headers_and_sha256_verified": true
+  "hashes_and_sample_counts_verified": true,
+  "max_difference_in_16_bit_samples": 1
 }

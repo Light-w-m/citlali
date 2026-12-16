@@ -19,11 +19,9 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def install(backup):
-    source, target = ROOT / 'work/dist/CitlaliDesktopPet.exe', ROOT / 'CitlaliDesktopPet.exe'
+    source, target = ROOT / 'work/dist/Citlali.exe', ROOT / 'Citlali.exe'
     expected = digest(source)
-    assert expected == digest(ROOT / 'release/CitlaliDesktopPet.exe'), (
-        'Release differs from tested EXE'
-    )
+    assert expected == digest(ROOT / 'release/Citlali.exe'), 'Release differs from tested EXE'
     archive = CArchiveReader(str(source))
     names = {name.replace('\\', '/'): name for name in archive.toc}
     for name in ('pet-frames.json', 'pet-frames.bin'):
@@ -31,14 +29,19 @@ def install(backup):
             ROOT / 'work/repaired-assets' / name
         )
     backup.mkdir(parents=True, exist_ok=True)
-    for name in ('CitlaliDesktopPet.exe', 'pet-settings.json'):
+    for name in ('Citlali.exe', 'pet-settings.json'):
         original, saved = ROOT / name, backup / name
         if original.exists() and not saved.exists():
             shutil.copy2(original, saved)
     subprocess.run([os.sys.executable, str(ROOT / 'work/close_pet.py')], check=True)
     settings = ROOT / 'pet-settings.json'
+    legacy = ROOT / 'CitlaliDesktopPet.exe'
     for attempt in range(100):
         try:
+            # On the first upgrade wait for the old launcher to release the
+            # single-instance mutex and keep its executable in the backup.
+            if legacy.is_file():
+                legacy.rename(backup / legacy.name)
             shutil.copy2(source, target)
             break
         except PermissionError:

@@ -8,7 +8,7 @@ from pathlib import Path
 from PyInstaller.archive.readers import CArchiveReader
 
 ROOT = Path(__file__).resolve().parent.parent
-exe = ROOT / 'work/dist/CitlaliDesktopPet.exe'
+exe = ROOT / 'work/dist/Citlali.exe'
 archive = CArchiveReader(str(exe))
 names = {n.replace('\\', '/'): n for n in archive.toc}
 pack = json.loads(archive.extract(names['assets/pet-frames.json']))

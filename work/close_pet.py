@@ -15,7 +15,8 @@ kernel.OpenProcess.argtypes = [W.DWORD, W.BOOL, W.DWORD]
 kernel.OpenProcess.restype = W.HANDLE
 kernel.QueryFullProcessImageNameW.argtypes = [W.HANDLE, W.DWORD, W.LPWSTR, C.POINTER(W.DWORD)]
 kernel.CloseHandle.argtypes = [W.HANDLE]
-target = (Path(__file__).resolve().parent.parent / 'CitlaliDesktopPet.exe').resolve()
+root = Path(__file__).resolve().parent.parent
+targets = {root / 'Citlali.exe', root / 'CitlaliDesktopPet.exe'}
 
 
 @callback
@@ -34,7 +35,7 @@ def close(hwnd, param):
         size = W.DWORD(len(path))
         if (
             kernel.QueryFullProcessImageNameW(handle, 0, path, C.byref(size))
-            and Path(path.value).resolve() == target
+            and Path(path.value).resolve() in targets
         ):
             user.PostMessageW(hwnd, 0x0010, 0, 0)
             print('Closed project pet', pid.value)

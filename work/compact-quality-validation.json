@@ -2,49 +2,64 @@
   "animations": {
     "standing": {
       "native_and_default_frames_compared": 153,
-      "pixel_differences": 0,
+      "exact_rgba_frames": 153,
+      "motion_display_psnr_db": null,
+      "worst_display_psnr_db": null,
       "additional_sizes_compared": 12,
       "random_seeks_compared": 4
     },
     "reading": {
       "native_and_default_frames_compared": 816,
-      "pixel_differences": 0,
+      "exact_rgba_frames": 2,
+      "motion_display_psnr_db": 44.18,
+      "worst_display_psnr_db": 41.83,
       "additional_sizes_compared": 40,
       "random_seeks_compared": 4
     },
     "drinking": {
       "native_and_default_frames_compared": 945,
-      "pixel_differences": 0,
+      "exact_rgba_frames": 2,
+      "motion_display_psnr_db": 44.16,
+      "worst_display_psnr_db": 41.96,
       "additional_sizes_compared": 44,
       "random_seeks_compared": 4
     },
     "dragging": {
       "native_and_default_frames_compared": 176,
-      "pixel_differences": 0,
+      "exact_rgba_frames": 2,
+      "motion_display_psnr_db": 45.26,
+      "worst_display_psnr_db": 44.32,
       "additional_sizes_compared": 12,
       "random_seeks_compared": 4
     },
     "stomping": {
       "native_and_default_frames_compared": 296,
-      "pixel_differences": 0,
+      "exact_rgba_frames": 2,
+      "motion_display_psnr_db": 43.88,
+      "worst_display_psnr_db": 42.34,
       "additional_sizes_compared": 20,
       "random_seeks_compared": 4
     },
     "walking_left": {
       "native_and_default_frames_compared": 80,
-      "pixel_differences": 0,
+      "exact_rgba_frames": 2,
+      "motion_display_psnr_db": 42.81,
+      "worst_display_psnr_db": 42.23,
       "additional_sizes_compared": 8,
       "random_seeks_compared": 4
     },
     "walking_right": {
       "native_and_default_frames_compared": 80,
-      "pixel_differences": 0,
+      "exact_rgba_frames": 2,
+      "motion_display_psnr_db": 42.97,
+      "worst_display_psnr_db": 42.29,
       "additional_sizes_compared": 8,
       "random_seeks_compared": 4
     }
   },
-  "all_native_pixels_alpha_offsets_and_timings_identical": true,
-  "native_cache_peak_bytes": 11728008,
+  "all_alpha_offsets_and_timings_identical": true,
+  "idle_and_all_endpoints_pixel_identical": true,
+  "native_cache_peak_bytes": 6639024,
   "standing_loop_cache_peak_bytes": 8305197,
-  "compact_pack_bytes": 285297376
+  "compact_pack_bytes": 87591200
 }

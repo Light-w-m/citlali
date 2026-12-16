@@ -50,7 +50,7 @@ class ProjectLayoutTests(unittest.TestCase):
             base = Path(folder).resolve()
             with (
                 patch.object(sys, 'frozen', True, create=True),
-                patch.object(sys, 'executable', str(base / 'CitlaliDesktopPet.exe')),
+                patch.object(sys, 'executable', str(base / 'Citlali.exe')),
                 patch.object(sys, '_MEIPASS', str(base / 'embedded'), create=True),
             ):
                 values = runpy.run_path(str(ROOT / 'src/citlali_pet/paths.py'))

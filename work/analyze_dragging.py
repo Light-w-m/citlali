@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 path = ROOT / 'work' / 'dist' / 'work' / 'drag-playback-qa.json'
-assert path.stat().st_mtime >= (ROOT / 'work' / 'dist' / 'CitlaliDesktopPet.exe').stat().st_mtime
+assert path.stat().st_mtime >= (ROOT / 'work' / 'dist' / 'Citlali.exe').stat().st_mtime
 data = json.loads(path.read_text())
 all_draws = [row for row in data['draws'] if row[0] == 'dragging']
 draws = [row for i, row in enumerate(all_draws) if not i or row[1] != all_draws[i - 1][1]]

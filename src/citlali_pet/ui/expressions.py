@@ -1,5 +1,6 @@
 """Small transparent stickers, a pink picker and a passive companion window."""
 
+import json
 from functools import lru_cache
 
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
@@ -54,6 +55,13 @@ class StickerLibrary:
     @lru_cache(maxsize=18)
     def image(self, key, size):
         with Image.open(self.path(key)) as source:
+            if 'sticker_tiles' in source.info:
+                tiles = json.loads(source.info['sticker_tiles'])
+                if str(size) in tiles:
+                    return source.crop(tiles[str(size)])
+                # Also support custom scale values from existing settings.
+                largest = source.crop(tiles[max(tiles, key=int)])
+                return ImageOps.contain(largest, (size, size), Image.Resampling.LANCZOS)
             rgba = source.convert('RGBA')
         bounds = rgba.getbbox()
         if bounds is None:
