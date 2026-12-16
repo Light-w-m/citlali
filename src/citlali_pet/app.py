@@ -60,6 +60,8 @@ SETTINGS = APP_DIR / 'pet-settings.json'
 
 class DesktopPet:
     INTERACTION_EXPRESSIONS = {'double_click': ('annoyed', 'blush'), 'drag': ('hide', 'hello')}
+    IDLE_AFTER = 3.0
+    FULLSCREEN_INTERVAL = 0.25
 
     def __init__(self):
         self.settings = {}
@@ -92,6 +94,9 @@ class DesktopPet:
         self.elapsed = 0.0
         self.last_tick = time.perf_counter()
         self.started = self.last_tick
+        self.fullscreen_hidden = False
+        # Scripted playback measurements must not depend on the user's desktop.
+        self.next_screen_check = math.inf if self.qa_mode else 0.0
         self.animations = {}
         self.popup = None
         self.chat = None
@@ -130,8 +135,11 @@ class DesktopPet:
         self.create_surface()
         self.stream.get(self.current, 0, (self.width, self.height), prime=True)
         self.draw(0)
-        user.ShowWindow(self.hwnd, 4)
+        self.check_fullscreen(time.perf_counter())
+        if not self.fullscreen_hidden:
+            user.ShowWindow(self.hwnd, 4)
         self.last_tick = self.started = time.perf_counter()
+        self.active_until = self.started + self.IDLE_AFTER
         logging.info(
             'Started. hwnd=%s size=%sx%s frames=%s bounded streaming cache',
             self.hwnd,
@@ -282,7 +290,7 @@ class DesktopPet:
                 return self.stream.get(name, number, canvas)
             ready = self.stream.peek(name, number, canvas)
             if ready is None:
-                return self.stream.try_get(name, number, canvas)
+                return self.stream.try_get(name, number, canvas, step=self.frame_step())
             # Submit a ready frame to Windows before waking the decoder. A
             # native AVIF read can otherwise delay presentation by several ms.
             next_request = name, number, canvas
@@ -404,7 +412,7 @@ class DesktopPet:
         if self.qa_mode:
             self.qa.record_frame(self, render_name, render_index, render_start)
         if next_request is not None:
-            self.stream.request(*next_request)
+            self.stream.request(*next_request, step=self.frame_step())
 
     def switch(self, name, automatic=False):
         if self.walking.visible:
@@ -423,7 +431,62 @@ class DesktopPet:
             self.clock.pending,
         )
 
+    def frame_step(self):
+        # Keep the original media clock. Switch on an even pose so entering
+        # idle never causes a backwards jump, including after a partial tick.
+        if (
+            self.current == 'standing'
+            and self.last_tick >= self.active_until
+            and self.last_frame % 2 == 0
+            and not self.clock.pending
+            and not self.drag_offset
+            and not self.drag_motion.visible
+            and not self.stomp_motion.visible
+            and not self.walking.visible
+            and not self.popup
+            and not self.expression
+        ):
+            return 2
+        return 1
+
+    def check_fullscreen(self, now):
+        if now < self.next_screen_check:
+            return
+        self.next_screen_check = now + self.FULLSCREEN_INTERVAL
+        covered = not self.drag_offset and win32.fullscreen_at(
+            self.x + self.width // 2, self.y + self.height // 2
+        )
+        if covered != self.fullscreen_hidden:
+            self.set_hidden(covered)
+
+    def set_hidden(self, hidden):
+        self.fullscreen_hidden = hidden
+        if hidden:
+            if self.popup:
+                self.popup.close()
+            if self.voice_player.current_id is not None:
+                self.stop_voice()
+            if self.chat and self.chat.hwnd:
+                user.ShowOwnedPopups(self.chat.hwnd, False)
+            user.ShowOwnedPopups(self.hwnd, False)
+            user.ShowWindow(self.hwnd, 0)
+        else:
+            if (
+                self.expression_expires_at is not None
+                and time.perf_counter() >= self.expression_expires_at
+            ):
+                self.show_expression(None)
+            user.ShowWindow(self.hwnd, 4)  # SW_SHOWNOACTIVATE
+            user.ShowOwnedPopups(self.hwnd, True)
+            if self.chat and self.chat.hwnd:
+                user.ShowOwnedPopups(self.chat.hwnd, True)
+            # Never charge time spent hidden to the animation or voice clock.
+            self.last_tick = time.perf_counter()
+
     def tick(self):
+        self.check_fullscreen(time.perf_counter())
+        if self.fullscreen_hidden:
+            return
         if getattr(self, 'chat', None):
             self.chat.poll()
             self.chat.follow()
@@ -526,6 +589,8 @@ class DesktopPet:
         animation = self.animations[self.current]
         t = self.elapsed % animation['duration']
         index = min(bisect_right(animation['endpoints'], t), len(animation['frames']) - 1)
+        # Input can wake the message loop between two scheduled frames.
+        index -= index % self.frame_step()
         drag_changed = False
         if self.drag_motion.visible and (not stomp.visible or stomp.preparing):
             drag = self.animations['dragging']
@@ -784,6 +849,8 @@ class DesktopPet:
         self.popup.open(p.x, p.y)
 
     def open_chat(self):
+        if self.fullscreen_hidden:
+            self.set_hidden(False)
         self.stop_walking()
         if not self.chat:
             self.chat = ChatWindow(self, win32)
@@ -1034,6 +1101,8 @@ class DesktopPet:
             if msg == win32.WM_OPEN_CHAT:
                 self.open_chat()
                 return 0
+            if msg in (0x0200, 0x0201, 0x0203, 0x0205, 0x020A, 0x0100):
+                self.active_until = time.perf_counter() + self.IDLE_AFTER
             if msg in (0x0201, 0x0203):
                 self.stop_walking()
                 p = POINT()
@@ -1148,6 +1217,8 @@ class DesktopPet:
         return user.DefWindowProcW(hwnd, msg, wparam, lparam)
 
     def next_deadline(self):
+        if self.fullscreen_hidden:
+            return self.next_screen_check
         if self.waiting_for_frame or self.stomp_motion.preparing:
             return self.last_tick + 0.002
         if self.walking.visible and (
@@ -1165,7 +1236,10 @@ class DesktopPet:
         animation = self.animations[name]
         phase = elapsed % animation['duration']
         deadlines = animation['endpoints']
-        return self.last_tick + (deadlines[bisect_right(deadlines, phase)] - phase)
+        index = bisect_right(deadlines, phase)
+        step = self.frame_step()
+        end = min(len(deadlines) - 1, index - index % step + step - 1)
+        return self.last_tick + (deadlines[end] - phase)
 
     def run(self):
         message = W.MSG()

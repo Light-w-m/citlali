@@ -1,6 +1,7 @@
 """Shared Win32 types and DLL bindings used by the pet and its child windows."""
 
 import ctypes as C
+import os
 from ctypes import wintypes as W
 
 WINDOW_CLASS = 'CitlaliDesktopPetWindow_20261014'
@@ -19,6 +20,10 @@ WNDPROC = C.WINFUNCTYPE(LRESULT, W.HWND, W.UINT, WPARAM, LPARAM)
 
 class POINT(C.Structure):
     _fields_ = [('x', W.LONG), ('y', W.LONG)]
+
+
+class MONITORINFO(C.Structure):
+    _fields_ = [('cbSize', W.DWORD), ('monitor', W.RECT), ('work', W.RECT), ('flags', W.DWORD)]
 
 
 class SIZE(C.Structure):
@@ -102,6 +107,18 @@ signature(
 signature(user, 'DefWindowProcW', LRESULT, W.HWND, W.UINT, WPARAM, LPARAM)
 signature(user, 'DestroyWindow', W.BOOL, W.HWND)
 signature(user, 'ShowWindow', W.BOOL, W.HWND, C.c_int)
+signature(user, 'ShowOwnedPopups', W.BOOL, W.HWND, W.BOOL)
+signature(user, 'GetForegroundWindow', W.HWND)
+signature(user, 'GetWindowThreadProcessId', W.DWORD, W.HWND, C.POINTER(W.DWORD))
+signature(user, 'IsWindowVisible', W.BOOL, W.HWND)
+signature(user, 'IsIconic', W.BOOL, W.HWND)
+signature(user, 'IsZoomed', W.BOOL, W.HWND)
+signature(user, 'GetWindowLongW', W.LONG, W.HWND, C.c_int)
+signature(user, 'GetClassNameW', C.c_int, W.HWND, W.LPWSTR, C.c_int)
+signature(user, 'GetClientRect', W.BOOL, W.HWND, C.POINTER(W.RECT))
+signature(user, 'ClientToScreen', W.BOOL, W.HWND, C.POINTER(W.POINT))
+signature(user, 'MonitorFromPoint', W.HANDLE, POINT, W.DWORD)
+signature(user, 'GetMonitorInfoW', W.BOOL, W.HANDLE, C.POINTER(MONITORINFO))
 signature(user, 'SetTimer', C.c_size_t, W.HWND, C.c_size_t, W.UINT, C.c_void_p)
 signature(user, 'KillTimer', W.BOOL, W.HWND, C.c_size_t)
 signature(user, 'GetMessageW', W.BOOL, C.POINTER(W.MSG), W.HWND, W.UINT, W.UINT)
@@ -170,3 +187,50 @@ class PAINTSTRUCT(C.Structure):
 def rgb(value):
     r, g, b = bytes.fromhex(value.lstrip('#'))
     return r | g << 8 | b << 16
+
+
+def monitor_info(x, y):
+    info = MONITORINFO()
+    info.cbSize = C.sizeof(info)
+    if not user.GetMonitorInfoW(user.MonitorFromPoint(POINT(x, y), 2), C.byref(info)):
+        raise C.WinError(C.get_last_error())
+    return info
+
+
+def fullscreen_at(x, y):
+    """Only hide for a foreground client covering the pet's entire monitor."""
+    hwnd = user.GetForegroundWindow()
+    if not hwnd or not user.IsWindowVisible(hwnd) or user.IsIconic(hwnd):
+        return False
+    # With an auto-hidden taskbar a maximized custom title bar may fill
+    # the monitor too. Ordinary maximized windows retain WS_CAPTION.
+    if user.IsZoomed(hwnd) and user.GetWindowLongW(hwnd, -16) & 0x00C00000 == 0x00C00000:
+        return False
+    pid = W.DWORD()
+    if not user.GetWindowThreadProcessId(hwnd, C.byref(pid)) or pid.value == os.getpid():
+        return False
+    name = C.create_unicode_buffer(256)
+    if not user.GetClassNameW(hwnd, name, len(name)) or name.value in (
+        'Progman',
+        'WorkerW',
+        'Shell_TrayWnd',
+        'Shell_SecondaryTrayWnd',
+    ):
+        return False
+    # Maximized windows can have invisible resize borders extending beyond
+    # the screen. Compare the client area in screen coordinates instead.
+    rect, origin = W.RECT(), W.POINT()
+    if not user.GetClientRect(hwnd, C.byref(rect)) or not user.ClientToScreen(
+        hwnd, C.byref(origin)
+    ):
+        return False
+    try:
+        screen = monitor_info(x, y).monitor
+    except OSError:
+        return False  # Display topology may be changing.
+    return (
+        origin.x <= screen.left
+        and origin.y <= screen.top
+        and origin.x + rect.right >= screen.right
+        and origin.y + rect.bottom >= screen.bottom
+    )

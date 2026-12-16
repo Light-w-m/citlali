@@ -12,18 +12,8 @@ from .menu_view import COMMANDS, HEIGHT, HITS, WIDTH, font, hit_test, render_men
 _RENDERER = ThreadPoolExecutor(max_workers=1, thread_name_prefix='PetMenuPaint')
 
 
-class MONITORINFO(C.Structure):
-    _fields_ = [('cbSize', W.DWORD), ('monitor', W.RECT), ('work', W.RECT), ('flags', W.DWORD)]
-
-
 def monitor_work_area(api, x, y):
-    api.signature(api.user, 'MonitorFromPoint', W.HANDLE, api.POINT, W.DWORD)
-    api.signature(api.user, 'GetMonitorInfoW', W.BOOL, W.HANDLE, C.POINTER(MONITORINFO))
-    info = MONITORINFO()
-    info.cbSize = C.sizeof(info)
-    if not api.user.GetMonitorInfoW(api.user.MonitorFromPoint(api.POINT(x, y), 2), C.byref(info)):
-        raise C.WinError(C.get_last_error())
-    return info.work
+    return api.monitor_info(x, y).work
 
 
 def rgba_pixels(image):

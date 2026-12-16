@@ -166,7 +166,11 @@ for name, start, end in segments:
         continue
     elapsed = sum(row[0] for row in measurements)
     cpu = sum(row[1] for row in measurements)
-    selected = [row for row in draws if row[0] == name and start + 0.75 < row[2] < end - 0.25]
+    selected = [
+        row
+        for row in draws
+        if row[0] == name and max(start + 0.75, times[0] + 3) < row[2] < end - 0.25
+    ]
     steady = [s for s in samples if max(start + 0.75, times[0] + 3) < s[0] < end - 0.25]
     report['actions'][name] = {
         'measured_seconds': elapsed,
@@ -199,7 +203,8 @@ output = args.output or ROOT / f'work/cpu-{args.label}.json'
 output.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
 print(json.dumps(report, indent=2), flush=True)
 if args.label == 'after':
-    assert all(row['rendered_fps'] > 57 for row in report['actions'].values())
+    assert 29 < report['actions']['standing']['rendered_fps'] < 31
+    assert all(report['actions'][name]['rendered_fps'] > 57 for name in ('drinking', 'reading'))
     assert all(row['cpu_reduction_percent'] > 0 for row in report['actions'].values()), (
         'An action did not improve'
     )

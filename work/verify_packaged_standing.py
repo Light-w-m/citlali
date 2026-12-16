@@ -33,9 +33,15 @@ for scale in (1, 1.3):
     assert {r[0] for r in draws} == {'standing'}
     gaps = [(b[2] - a[2]) * 1000 for a, b in zip(draws, draws[1:])]
     loops = [(b[2] - a[2]) * 1000 for a, b in zip(draws, draws[1:]) if b[1] < a[1]]
-    fps = (len(draws) - 1) / (draws[-1][2] - draws[0][2])
+    active = [r for r in draws if r[2] - draws[0][2] < 2.9]
+    idle = [r for r in draws if r[2] - draws[0][2] >= 3.1]
+    active_fps = (len(active) - 1) / (active[-1][2] - active[0][2])
+    idle_fps = (len(idle) - 1) / (idle[-1][2] - idle[0][2])
     p95 = statistics.quantiles(gaps, n=20)[18]
-    assert fps > 58.5 and p95 < 27, (scale, fps, p95)
+    assert 58.5 < active_fps < 61 and 29 < idle_fps < 31, (scale, active_fps, idle_fps)
+    assert all((b[1] - a[1]) % 152 == 1 for a, b in zip(active, active[1:]))
+    assert all((b[1] - a[1]) % 152 == 2 for a, b in zip(idle, idle[1:]))
+    assert p95 < 42, (scale, p95)
     assert len(loops) >= 4 and max(loops) < 45, (scale, loops)
     assert max(gaps) < 75, (scale, max(gaps))
     assert raw['peak_cache_frames'] <= 12 and raw['peak_cache_bytes'] <= 24 * 1024**2
@@ -46,7 +52,8 @@ for scale in (1, 1.3):
     samples.append(
         {
             'scale': scale,
-            'rendered_fps': fps,
+            'active_fps': active_fps,
+            'idle_fps': idle_fps,
             'p95_frame_ms': p95,
             'max_frame_ms': max(gaps),
             'loop_boundary_gaps_ms': loops,

@@ -305,7 +305,9 @@ class FrameArchive:
 
     def read(self, name, number, size):
         _check_required()
-        if name != 'standing':
+        # Reserve the 8 MiB loop cache for the poses shown during quiet
+        # standing. At normal scale all 76 fit, including the loop seam.
+        if name != 'standing' or number % 2:
             return self._read_frame(name, number, size)
         key = number, size
         cached, epoch, writable = self.loop_cache.lookup(key)
@@ -353,6 +355,7 @@ class FrameStream:
         self.peak_cache_frames = 0
         self.condition = threading.Condition()
         self.plan = None
+        self.step = 1
         self.warm = ()
         self.generation = 0
         self.stopped = False
@@ -365,7 +368,7 @@ class FrameStream:
             raise IndexError(f'Animation frame out of range: {name} {number}')
         return name, number, size
 
-    def try_get(self, name, number, size):
+    def try_get(self, name, number, size, *, step=1):
         """Prioritize the requested frame. The UI retries misses on its next wake."""
         key = self._key(name, number, size)
         with self.condition:
@@ -373,19 +376,21 @@ class FrameStream:
                 raise RuntimeError('Animation reader failed') from self.error
             if self.stopped:
                 raise RuntimeError('Animation reader closed')
-            if self.plan != key:
+            if self.plan != key or self.step != step:
                 self.plan = key
+                self.step = step
                 self.condition.notify_all()
             frame = self.cache.get(key)
             if frame is not None:
                 self.cache.move_to_end(key)
             return frame
 
-    def request(self, name, number, size):
+    def request(self, name, number, size, *, step=1):
         """Select the playback plan without blocking the window thread."""
         key = self._key(name, number, size)
         with self.condition:
             self.plan = key
+            self.step = step
             self.condition.notify_all()
 
     def prefetch(self, keys=()):
@@ -417,6 +422,7 @@ class FrameStream:
         required = [(name, number + i, size) for i in range(count)]
         with self.condition:
             self.plan = key
+            self.step = 1
             self.condition.notify_all()
             while any(frame not in self.cache for frame in required):
                 if self.error:
@@ -451,7 +457,7 @@ class FrameStream:
         name, start, size = self.plan
         count = self.frame_counts[name]
         # Keep the imminent deadlines ahead of speculative transition reads.
-        active = [(name, (start + i) % count, size) for i in range(9)]
+        active = [(name, (start + i * self.step) % count, size) for i in range(9)]
         return list(dict.fromkeys([*active[:3], *self.warm, *active[3:]]))[:12]
 
     def _wake(self, future):

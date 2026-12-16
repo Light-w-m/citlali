@@ -24,6 +24,20 @@ class Archive:
 
 
 class FrameStreamTests(unittest.TestCase):
+    def test_idle_lookahead_wraps_and_interaction_restores_every_frame(self):
+        stream = FrameStream(Archive())
+        try:
+            key = ('standing', 78, (32, 32))
+            stream.request(*key, step=2)
+            self.assertEqual([k[1] for k in stream._desired()][:4], [78, 0, 2, 4])
+            stream.try_get(*key)
+            self.assertEqual([k[1] for k in stream._desired()][:4], [78, 79, 0, 1])
+            stream.request(*key, step=2)
+            stream.get('standing', 0, (32, 32), prime=True)
+            self.assertEqual([k[1] for k in stream._desired()][:4], [0, 1, 2, 3])
+        finally:
+            stream.close()
+
     def test_startup_buffers_four_frames_without_advancing_the_plan(self):
         size = (32, 32)
         stream = FrameStream(Archive())

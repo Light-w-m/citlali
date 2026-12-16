@@ -60,6 +60,6 @@
   "all_alpha_offsets_and_timings_identical": true,
   "idle_and_all_endpoints_pixel_identical": true,
   "native_cache_peak_bytes": 6639024,
-  "standing_loop_cache_peak_bytes": 8305197,
+  "standing_loop_cache_peak_bytes": 8361061,
   "compact_pack_bytes": 87591200
 }
