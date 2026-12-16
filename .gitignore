@@ -37,6 +37,7 @@ __pycache__/
 *.WEBP
 pet-frames.bin
 pet-frames.json
+/assets/cursors/*.ani
 /release/
 /work/github-publish-check/
 /work/git-publish-tmp/

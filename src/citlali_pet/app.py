@@ -28,6 +28,7 @@ from .qa import PlaybackQA
 from .ui import win32
 from .ui.chat_reactions import choose_expression
 from .ui.chat_window import ChatWindow
+from .ui.cursors import system_cursors
 from .ui.expressions import ExpressionBadge, ExpressionPicker, StickerLibrary
 from .ui.menu_view import ACTIONS, SCALES, MenuCommand
 from .ui.pet_menu import PinkMenu, monitor_work_area
@@ -1189,9 +1190,10 @@ def main():
         timer_period = winmm.timeBeginPeriod(1) == 0
         try:
             pet = DesktopPet()
-            if chat_requested:
-                pet.open_chat()
-            pet.run()
+            with system_cursors(enabled=not pet.qa_mode):
+                if chat_requested:
+                    pet.open_chat()
+                pet.run()
         finally:
             if timer_period:
                 winmm.timeEndPeriod(1)

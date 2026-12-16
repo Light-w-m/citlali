@@ -6,6 +6,7 @@ from PyInstaller.utils.hooks import collect_data_files, copy_metadata
 
 sys.path.insert(0, SPECPATH)
 from build_compact_pack import build
+from build_cursor_assets import build_cursors
 from prepare_voices import prepare as prepare_voices
 
 root = Path(SPECPATH).parent
@@ -17,6 +18,7 @@ datas = [
     for name in ['manifest.json', manifest['playback_pack'], pack['data']]
 ]
 datas += [(str(root / 'assets/app.ico'), 'assets')]
+datas += [(str(path), 'assets/cursors') for path in build_cursors(root, stage)]
 datas += [
     (str(path), 'assets/expressions') for path in (root / 'assets' / 'expressions').glob('*.png')
 ]

@@ -26,20 +26,27 @@ def prepare(check_only=False):
         expected = checksums[name]
         if path.stat().st_size != expected['bytes'] or digest(path) != expected['sha256']:
             raise ValueError('Source asset does not match its checksum: ' + name)
-    for motion in ('dragging', 'stomping', 'walking'):
-        folder = assets / motion
+    for group in ('dragging', 'stomping', 'walking', 'cursors'):
+        folder = assets / group
         if (folder / 'source.json').is_file():
             metadata = json.loads((folder / 'source.json').read_text(encoding='utf-8'))
             for name, expected in metadata['files'].items():
                 path = folder / name
+                if not path.is_file():
+                    raise FileNotFoundError(
+                        f'Missing assets/{group}/{name}. Extract the matching '
+                        'CitlaliDesktopPet-source-assets.zip. See docs/PUBLISHING.md.'
+                    )
                 if path.stat().st_size != expected['bytes'] or digest(path) != expected['sha256']:
-                    raise ValueError(motion + ' animation does not match its checksum: ' + name)
+                    raise ValueError(group + ' asset does not match its checksum: ' + name)
     if not check_only:
         from build_compact_pack import build
+        from build_cursor_assets import build_cursors
 
-        build(ROOT)
+        stage = build(ROOT)
+        build_cursors(ROOT, stage)
     print(
-        'Verified all 3 source animations'
+        'Verified source animations and cursors'
         + (' (check only)' if check_only else '; build assets prepared'),
         flush=True,
     )

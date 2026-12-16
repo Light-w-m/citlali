@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "source": "Citlali_Animated",
+  "size": 256,
+  "frames": 24,
+  "duration_ms": 2000,
+  "files": {
+    "Normal.ani": {
+      "bytes": 6489916,
+      "sha256": "a48e292cafa7005ca458b690cf23d04311c9c7554f12166a7b2eb83f49e251c5"
+    },
+    "Help.ani": {
+      "bytes": 6489916,
+      "sha256": "d08402b4ed4de8fb7ad3c660bd8d5b27d4d395681a61f10ab3fd235b60322180"
+    },
+    "Working.ani": {
+      "bytes": 6489916,
+      "sha256": "05812175147a3d1b3a4370cbcce11e241d46cd607ef365e02fe3f046cfc81da4"
+    },
+    "Busy.ani": {
+      "bytes": 6489916,
+      "sha256": "0bdd933e4a540f73902f679d4577f0f1052e8ed760829252189564141746c068"
+    },
+    "Precision.ani": {
+      "bytes": 6489916,
+      "sha256": "452cbe8910d5c4e59e5cb2abebe69be35283e8c2b6a96ac71cf9327feaefeab4"
+    },
+    "Text.ani": {
+      "bytes": 6489916,
+      "sha256": "83e84d475a85e3361e6b2701b4f8a6623dee7ed4c3bc009a1bbce52204e78f8a"
+    },
+    "HandWriting.ani": {
+      "bytes": 6489916,
+      "sha256": "fb4664e10c1950af0fa15f395d7aa47214e90a790ae3385c59c3713db083ce1b"
+    },
+    "Unavailable.ani": {
+      "bytes": 6489916,
+      "sha256": "ec98763cff5067f2ff5947982cebf949ff856a75841676bcbd8394c0d422d3c5"
+    },
+    "Vertical.ani": {
+      "bytes": 6489916,
+      "sha256": "e1220501c4059b6f9bdeaa56fc8a24f16a4def38b0d339ee663684022c5928fe"
+    },
+    "Horizontal.ani": {
+      "bytes": 6489916,
+      "sha256": "c1719963a150c9931c34e0e8206ef7af5f48b7151b9ca825d976ceb1b53cba66"
+    },
+    "Diagonal1.ani": {
+      "bytes": 6489916,
+      "sha256": "e3a452e75b88ac58b2742e132104b6c0b67a41f49c8e3bc5ba13285f37fcf1c4"
+    },
+    "Diagonal2.ani": {
+      "bytes": 6489916,
+      "sha256": "1a93e3ddaf99a16eb72911d516fba1d6bc786c92056abe4948d1410139d16c88"
+    },
+    "Move.ani": {
+      "bytes": 6489916,
+      "sha256": "26f8b9d50aadef62b3484a0f4fae25fd1b660e4bafef8ef1ad921c94f0545f06"
+    },
+    "Alternate.ani": {
+      "bytes": 6489916,
+      "sha256": "87dd32ad07a9ff3433aca87cadfb136dbe84e70fa04ec865099aa52745703867"
+    },
+    "Link.ani": {
+      "bytes": 6489916,
+      "sha256": "344cca2def8daf8e64048da9f4f647c5269abedc443c93c9f25c1b40e7e7923a"
+    },
+    "Pin.ani": {
+      "bytes": 6489916,
+      "sha256": "bda8dcf1b2a55303334db649562210301c21ae0d464cb0ac065a02a3b5ee455f"
+    },
+    "Person.ani": {
+      "bytes": 6489916,
+      "sha256": "cb3fd474df29347390d8963fb49c28199098ee3535a1be2b8e51a3666a1a660a"
+    }
+  }
+}

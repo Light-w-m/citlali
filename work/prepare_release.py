@@ -54,25 +54,22 @@ def prepare(executable: Path, output: Path = ROOT / 'release'):
         if voice_catalog
         else {}
     )
-    motion_metadata = {}
-    for motion in ('dragging', 'stomping', 'walking'):
-        folder = assets / motion
+    group_metadata = {}
+    for group in ('dragging', 'stomping', 'walking', 'cursors'):
+        folder = assets / group
         if (folder / 'source.json').is_file():
-            motion_metadata[motion] = json.loads(
-                (folder / 'source.json').read_text(encoding='utf-8')
-            )
-            extra.update(
-                {
-                    'assets/' + motion + '/' + name: folder / name
-                    for name in ('source.json', 'pet-frames.json', 'pet-frames.bin')
-                }
-            )
+            metadata = json.loads((folder / 'source.json').read_text(encoding='utf-8'))
+            group_metadata[group] = metadata
+            for name in ('source.json', *metadata['files']):
+                if Path(name).name != name:
+                    raise ValueError(f'Invalid {group} asset name: {name}')
+                extra[f'assets/{group}/{name}'] = folder / name
     # WebP files are already compressed; store them without another costly pass.
     with zipfile.ZipFile(archive, 'w', compression=zipfile.ZIP_STORED) as package:
         for name in names:
             package.write(assets / name, 'assets/' + name)
         for name, path in extra.items():
-            if path.suffix in ('.wav', '.json'):
+            if path.suffix in ('.wav', '.json', '.ani'):
                 package.write(path, name, compress_type=zipfile.ZIP_DEFLATED, compresslevel=6)
             else:
                 package.write(path, name)
@@ -85,9 +82,9 @@ def prepare(executable: Path, output: Path = ROOT / 'release'):
             assert json.loads(package.read('assets/voices/catalog.json')) == voice_catalog
             for record in voice_catalog['records']:
                 assert archive_digest(package, 'voices/' + record['file']) == record['sha256']
-        for motion, metadata in motion_metadata.items():
+        for group, metadata in group_metadata.items():
             for name, expected in metadata['files'].items():
-                assert archive_digest(package, motion + '/' + name) == expected['sha256']
+                assert archive_digest(package, group + '/' + name) == expected['sha256']
     shutil.copy2(ROOT / 'docs' / 'RELEASE_NOTES.md', output / 'RELEASE_NOTES.md')
     (output / 'SHA256SUMS.txt').write_text(
         f'{executable_hash}  {destination.name}\n{digest(archive)}  {archive.name}\n',
