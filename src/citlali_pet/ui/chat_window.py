@@ -3,6 +3,7 @@
 import ctypes as C
 import queue
 import threading
+import time
 from ctypes import wintypes as W
 
 from . import deepseek
@@ -48,6 +49,7 @@ class ChatWindow:
         self.preparing_image = False
         self.draft = ''
         self.busy = False
+        self.thinking_at = None
         self.settings_visible = False
         self.status = ''
         self.composing = False
@@ -272,6 +274,8 @@ class ChatWindow:
         self.transcript.set_records(self.records)
 
     def show_settings(self, visible):
+        if visible:
+            self.cancel_reaction()
         if visible and self.image_viewer:
             self.image_viewer.close(restore=False)
         self.settings_visible = visible
@@ -386,6 +390,7 @@ class ChatWindow:
             self.refresh_busy()
             return
         self.busy = True
+        self.thinking_at = time.perf_counter() + 1.0
         self.status = '正在听你说话…'
         self.records.append(('user', deepseek.message_text(question), self.attachment))
         self.attachment = None
@@ -406,6 +411,13 @@ class ChatWindow:
 
         threading.Thread(target=worker, name='PetTextChat', daemon=True).start()
 
+    def cancel_reaction(self):
+        # A reply may still arrive while the panel is closed or hidden.
+        # Leave the request and history alone, but don't replay its feedback.
+        self.thinking_at = None
+        self.owner.dismiss_thinking()
+        self.owner.clock.cancel_queued_once()
+
     def poll(self):
         try:
             image, error = self.image_results.get_nowait()
@@ -425,8 +437,15 @@ class ChatWindow:
         try:
             question, answer, error = self.results.get_nowait()
         except queue.Empty:
+            if self.thinking_at is not None:
+                elapsed = time.perf_counter() - self.thinking_at
+                if elapsed >= 0:
+                    self.owner.show_thinking(elapsed)
             return
         self.busy = False
+        react = self.thinking_at is not None
+        self.thinking_at = None
+        self.owner.dismiss_thinking()
         if error:
             self.records.append(('notice', error))
             self.status = '发送失败，可以重试。'
@@ -442,7 +461,7 @@ class ChatWindow:
         self.render_transcript()
         self.refresh_attachment()
         self.refresh_busy()
-        if not error:
+        if react and not error:
             self.owner.show_chat_expression(deepseek.message_text(question), answer)
         if self.hwnd and not self.settings_visible and not self.owner.qa_mode:
             # Do not steal focus if the user has returned to another application.
@@ -659,6 +678,7 @@ class ChatWindow:
     def close(self):
         if not self.hwnd:
             return
+        self.cancel_reaction()
         if self.image_viewer:
             self.image_viewer.close(restore=False)
         self.draft = self.text('input')

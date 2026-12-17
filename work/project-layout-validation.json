@@ -1,7 +1,7 @@
 {
   "executable": "Citlali.exe",
-  "executable_bytes": 124364453,
-  "executable_sha256": "d6a3a90de530aac35bb02ece1af3d579225447c26384be2ed7a2a3dccfabef20",
+  "executable_bytes": 124370938,
+  "executable_sha256": "175ad33574fd491af7f957d5d7201870821075c9b5d04952aaeac743d020f560",
   "animation_data_sha256": "5c6176d29cadbdfb44971114129adf9d5993ddf4d8237ed5441387cf5d6b730e",
   "codec": "webp-avif-444-lossless-alpha",
   "total_animation_frames": 2546,

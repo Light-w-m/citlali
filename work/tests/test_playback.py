@@ -73,6 +73,50 @@ class PlaybackTests(unittest.TestCase):
         c.advance(0.25)
         self.assertEqual((c.next_action, c.hold), (reference.next_action, reference.hold))
 
+    def test_chat_action_returns_to_idle_on_native_boundaries_in_both_modes(self):
+        for auto in (False, True):
+            c = self.clock
+            c.request('standing', auto)
+            c.advance(2)
+            self.assertTrue(c.play_once('reading'))
+            preview = copy.copy(c)
+            preview.advance(14.5)
+            self.assertEqual((c.current, c.pending, c.once), ('standing', 'reading', True))
+            c.advance(0.5)
+            self.assertEqual((c.current, c.position, c.once), ('reading', 0, True))
+            c.cancel_queued_once()
+            c.advance(13.99)
+            self.assertEqual(c.current, 'reading')
+            c.advance(0.01)
+            self.assertEqual((c.current, c.automatic, c.once), ('standing', auto, False))
+            self.assertEqual(c.hold, preview.hold)
+            if auto:
+                self.assertTrue(30 <= c.hold <= 45)
+                c.advance(math.ceil(c.hold / 2.5) * 2.5)
+                self.assertIn(c.current, ('reading', 'drinking'))
+
+    def test_manual_request_wins_before_and_during_a_chat_pose(self):
+        c = self.clock
+        self.assertFalse(c.play_once('walking'))
+        self.assertTrue(c.play_once('reading'))
+        self.assertFalse(c.play_once('drinking'))
+        c.cancel_queued_once()
+        c.advance(2.5)
+        self.assertFalse(c.once)
+        self.assertTrue(c.play_once('reading'))
+        c.request('drinking')
+        self.assertFalse(c.play_once('reading'))
+        c.advance(2.5)
+        self.assertEqual(c.current, 'drinking')
+        self.assertFalse(c.play_once('reading'))
+        c.request('standing')
+        c.advance(16)
+        self.assertTrue(c.play_once('reading'))
+        c.advance(4)
+        c.request('reading')
+        c.advance(14)
+        self.assertEqual((c.current, c.once, c.position), ('reading', False, 1.5))
+
     def test_manual_choice_supersedes_planned_action(self):
         c = self.clock
         c.request('standing', True)

@@ -2,7 +2,10 @@
 
 import random
 import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock
 
+from citlali_pet import app
 from citlali_pet.animation.playback import Playback
 from citlali_pet.audio.voice_actions import VoiceActions
 
@@ -171,6 +174,43 @@ class VoiceActionTests(unittest.TestCase):
         one = {VoiceActions.STOMP_TITLES[3]}
         self.assertEqual(self.actions.stomp(one), next(iter(one)))
         self.assertEqual(self.actions.stomp(one), next(iter(one)))
+
+    def test_chat_voice_respects_busy_mute_volume_and_removed_recordings(self):
+        pet = app.DesktopPet.__new__(app.DesktopPet)
+        pet.qa_mode = False
+        pet.voices = SimpleNamespace(records=[{'title': '晚安…', 'id': 12}])
+        pet.voice_actions = self.actions
+        pet.play_voice = Mock(return_value=True)
+        for muted, volume, current in ((True, 60, None), (False, 0, None), (False, 60, 2)):
+            pet.voice_player = SimpleNamespace(muted=muted, volume=volume, current_id=current)
+            pet.play_chat_voice('晚安…')
+        pet.voice_player.current_id = None
+        pet.play_chat_voice('已删除')
+        pet.play_voice.assert_not_called()
+        pet.play_chat_voice('晚安…')
+        pet.play_voice.assert_called_once_with(12, automatic=True)
+        self.assertTrue(pet.voice_reaction)
+
+    def test_chat_water_has_no_alcohol_line_and_keeps_manual_drinking_voice(self):
+        pet = app.DesktopPet.__new__(app.DesktopPet)
+        pet.clock = self.clock
+        pet.voice_actions = self.actions
+        pet.voice_player = SimpleNamespace(muted=False, volume=60, current_id=None)
+        pet.voices = SimpleNamespace(records=[{'title': self.actions.DRINK_TITLE, 'id': 3}])
+        pet.play_voice = Mock(return_value=True)
+        pet.paused = False
+        pet.popup = None
+        self.assertTrue(self.clock.play_once('drinking'))
+        for seconds in (2.5, 0.5, 15.5):
+            self.clock.advance(seconds)
+            pet.current = self.clock.current
+            pet.update_automatic_voice(seconds)
+        pet.play_voice.assert_not_called()
+        self.clock.request('drinking')
+        self.clock.advance(3)
+        pet.current = self.clock.current
+        pet.update_automatic_voice(0.5)
+        pet.play_voice.assert_called_once_with(3, automatic=True)
 
 
 if __name__ == '__main__':

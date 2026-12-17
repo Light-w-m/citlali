@@ -26,10 +26,10 @@ from .audio.voices import VoicePicker, VoicePlayer
 from .paths import APP_DIR, RESOURCE_DIR
 from .qa import PlaybackQA
 from .ui import win32
-from .ui.chat_reactions import choose_expression
+from .ui.chat_reactions import choose_reaction
 from .ui.chat_window import ChatWindow
 from .ui.cursors import system_cursors
-from .ui.expressions import ExpressionBadge, ExpressionPicker, StickerLibrary
+from .ui.expressions import ExpressionBadge, ExpressionPicker, StickerLibrary, ThinkingBadge
 from .ui.menu_view import ACTIONS, SCALES, MenuCommand
 from .ui.pet_interaction import PetClicks, hit_region, opaque_at
 from .ui.pet_menu import PinkMenu, monitor_work_area
@@ -494,6 +494,8 @@ class DesktopPet:
         self.fullscreen_hidden = hidden
         if hidden:
             self.clicks.cancel()
+            if self.chat:
+                self.chat.cancel_reaction()
             if self.popup:
                 self.popup.close()
             if self.voice_player.current_id is not None:
@@ -620,6 +622,8 @@ class DesktopPet:
         if self.current != previous:
             self.last_frame = -1
             logging.info('Animation %s after native return from %s', self.current, previous)
+            if self.clock.once and self.current == 'reading':
+                self.play_chat_voice('闲聊·小说')
         if not self.qa_mode and not interacting and not self.paused:
             self.update_automatic_voice(dt)
         animation = self.animations[self.current]
@@ -836,6 +840,7 @@ class DesktopPet:
 
     def resize(self, scale):
         self.clicks.cancel()
+        self.dismiss_thinking()
         self.stop_walking()
         self.walking.clear()
         oldwidth, oldheight = self.width, self.height
@@ -872,6 +877,8 @@ class DesktopPet:
 
     def menu(self, position=None, picker=False, voices=False):
         self.clicks.cancel()
+        if self.chat:
+            self.chat.cancel_reaction()
         self.stop_walking()
         self.reset_drag()
         user.ReleaseCapture()
@@ -1008,34 +1015,76 @@ class DesktopPet:
         elif reaction:
             self.show_interaction_expression(reaction)
 
-    def show_chat_expression(self, question, answer):
-        # A passive sticker is the only chat reaction. Keep manual selections
-        # and ongoing interactions, and never replay a reply after chat closes.
-        if (
+    def chat_reaction_blocked(self):
+        return bool(
             not self.chat
             or not self.chat.hwnd
             or self.chat.settings_visible
-            or self.expression
+            or self.chat.image_viewer
+            or self.fullscreen_hidden
+            or self.paused
+            or self.walking.visible
+            or (self.expression and not isinstance(self.expression, ThinkingBadge))
             or self.popup
             or self.drag_offset
+            or self.clicks.pending
             or self.drag_motion.visible
             or self.stomp_motion.visible
-        ):
+        )
+
+    def show_thinking(self, elapsed):
+        if self.chat_reaction_blocked():
+            self.dismiss_thinking()
+            return
+        if not self.expression:
+            self.expression = ThinkingBadge(self, win32, None)
+            self.expression.open(self.x, self.y)
+        self.expression.phase = int(elapsed / 0.25) % 3
+        self.expression.refresh()
+
+    def dismiss_thinking(self):
+        if isinstance(self.expression, ThinkingBadge):
+            self.show_expression(None)
+
+    def show_chat_expression(self, question, answer):
+        if self.chat_reaction_blocked():
             return False
         now = time.perf_counter()
         if now - self.last_chat_expression_at < 15.0:
             return False
-        key = choose_expression(question, answer)
-        if key not in ('blush', 'wink'):
+        reaction = choose_reaction(question, answer)
+        if not reaction:
             return False
+        idle = self.current == 'standing' and not self.clock.pending
+        if (
+            idle
+            and reaction.motion == 'stomping'
+            and now - self.last_stomp_time >= 2.5
+            and self.start_stomp(now)
+        ):
+            self.last_chat_expression_at = now
+            return True
         try:
-            self.stickers.path(key)
+            self.show_expression(reaction.expression)
         except FileNotFoundError:
-            logging.warning('Chat expression is unavailable: %s', key)
+            logging.warning('Chat expression is unavailable: %s', reaction.expression)
             return False
-        self.show_expression(key)
+        if idle:
+            if reaction.motion in ('reading', 'drinking'):
+                self.clock.play_once(reaction.motion)
+            if reaction.voice:
+                self.play_chat_voice(reaction.voice)
         self.last_chat_expression_at = now
         return True
+
+    def play_chat_voice(self, title):
+        player = self.voice_player
+        if self.qa_mode or player.muted or player.volume <= 0 or player.current_id is not None:
+            return
+        record = next((r for r in self.voices.records if r['title'] == title), None)
+        if record and self.play_voice(record['id'], automatic=True):
+            self.voice_reaction = True
+            self.voice_actions.defer(cancel_drinking=True)
 
     def show_expression(self, key, *, reset_timer=True):
         if key is not None:
@@ -1066,7 +1115,8 @@ class DesktopPet:
             self.current,
             self.clock.cycle,
             position=self.clock.position,
-            enabled=not player.muted and player.volume > 0,
+            # The usual drinking line is about alcohol, not a request for water.
+            enabled=not self.clock.once and not player.muted and player.volume > 0,
             busy=busy,
             paused=self.paused,
             automatic=self.clock.automatic,
@@ -1168,6 +1218,8 @@ class DesktopPet:
             if msg in (0x0200, 0x0201, 0x0203, 0x0205, 0x020A, 0x0100):
                 self.active_until = time.perf_counter() + self.IDLE_AFTER
             if msg in (0x0201, 0x0203):
+                if self.chat:
+                    self.chat.cancel_reaction()
                 self.clicks.pending = None
                 self.stop_walking()
                 p = POINT()
@@ -1244,6 +1296,8 @@ class DesktopPet:
                 elif wparam == 13:
                     self.open_chat()
                 elif wparam == 32:
+                    if self.chat:
+                        self.chat.cancel_reaction()
                     self.stop_walking()
                     self.paused = not self.paused
                 return 0

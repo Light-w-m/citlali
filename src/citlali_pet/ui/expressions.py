@@ -259,3 +259,26 @@ class ExpressionBadge(PinkMenu):
         if message in (0x0006, 0x0200, 0x0201, 0x0202, 0x0205):
             return 0
         return super().window_proc(hwnd, message, wparam, lparam)
+
+
+class ThinkingBadge(ExpressionBadge):
+    """Reuse the passive sticker window and its chat-aware placement."""
+
+    phase = 0
+
+    def dimensions(self):
+        return round(76 * self.owner.scale), round(52 * self.owner.scale)
+
+    def state(self):
+        return {'phase': self.phase}
+
+    def render_pixels(self, state, hover, dpi):
+        canvas = Image.new('RGBA', (304, 208))
+        draw = ImageDraw.Draw(canvas)
+        for rect in ((12, 8, 292, 144), (52, 144, 88, 180), (24, 178, 44, 198)):
+            draw.rounded_rectangle(rect, 68, '#fff8fb', '#dfadca', 5)
+        for i, x in enumerate((94, 152, 210)):
+            active = i == state['phase']
+            y = 67 if active else 80
+            draw.ellipse((x - 15, y - 15, x + 15, y + 15), '#ab517d' if active else '#e6bad2')
+        return rgba_pixels(canvas.resize((self.width, self.height), Image.Resampling.LANCZOS))

@@ -29,6 +29,7 @@ class Playback:
         self.position = 0.0
         self.stage_elapsed = 0.0
         self.pending = None
+        self.once = False
         self.automatic = False
         self._seed = random.getrandbits(64) if seed is None else seed
         self._recent = ()
@@ -43,12 +44,29 @@ class Playback:
     def request(self, name, automatic=False):
         if name not in self.durations:
             raise ValueError(name)
+        self.once = False
         self.automatic = automatic
         # Re-selecting an action preserves its phase and cancels a queued one.
         self.pending = name if name != self.current else None
         if automatic and not self.pending and self.current == 'standing':
             self.stage_elapsed = 0.0
             self._plan_idle()
+
+    def play_once(self, name):
+        """Borrow one idle boundary without changing the selected playback mode."""
+        if self.current != 'standing' or self.pending or name not in ('reading', 'drinking'):
+            return False
+        if name not in self.durations:
+            return False
+        self.pending = name
+        self.once = True
+        return True
+
+    def cancel_queued_once(self):
+        # Once the pose has begun it needs its recorded return to standing.
+        if self.once and self.pending:
+            self.pending = None
+            self.once = False
 
     def _plan_idle(self):
         # Decoder lookahead advances shallow copies of this clock. Store a
@@ -74,6 +92,9 @@ class Playback:
             self.position = 0.0
             self.cycle += 1
             target = self.pending
+            if target is None and self.once:
+                target = 'standing'
+                self.once = False
             if target is None and self.automatic:
                 if self.current != 'standing':
                     target = 'standing'

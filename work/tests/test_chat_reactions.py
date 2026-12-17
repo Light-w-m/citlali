@@ -2,7 +2,12 @@
 
 import unittest
 
-from citlali_pet.ui.chat_reactions import choose_expression
+from citlali_pet.ui.chat_reactions import ChatReaction, choose_reaction
+
+
+def choose_expression(question, answer):
+    reaction = choose_reaction(question, answer)
+    return reaction.expression if reaction else None
 
 
 class ChatReactionTests(unittest.TestCase):
@@ -32,27 +37,87 @@ class ChatReactionTests(unittest.TestCase):
             ),
         )
 
-    def test_short_social_messages_wink(self):
+    def test_short_social_messages(self):
+        self.assert_cases(
+            'hello', ('你好呀！', '嗨', '你好，今天也一起加油吧！', '你好😉', '你好吗？', 'Hello!')
+        )
+        self.assert_cases('sleep', ('晚安，明天见。', '晚安呀！'))
+        self.assert_cases('wake', ('早安。', 'Good morning'))
         self.assert_cases(
             'wink',
             (
                 '谢谢你，辛苦啦！',
-                '你好呀！',
-                '嗨',
-                '早安。',
                 '谢谢啦～',
                 '多谢你',
                 '谢谢你的耐心',
-                '你好，今天也一起加油吧！',
                 '😉',
-                '你好😉',
-                '你好吗？',
-                '晚安，明天见。',
                 'Thank you!',
-                'Hello!',
-                'Good morning',
             ),
         )
+
+    def test_greeting_voice_matches_the_time_mentioned(self):
+        for question, key, title in (
+            ('茜特菈莉，早安呀', 'wake', '早上好…'),
+            ('中午好', 'hello', '中午好…'),
+            ('晚上好！', 'hello', '晚上好…'),
+            ('Good night', 'sleep', '晚安…'),
+            ('谢谢你', 'wink', None),
+        ):
+            with self.subTest(question=question):
+                self.assertEqual(
+                    choose_reaction(question, '好呀。'), ChatReaction(key, voice=title)
+                )
+
+    def test_reply_mood_is_the_pets_own(self):
+        for answer, key in (
+            ('我有点困了，先睡一会儿。', 'sleep'),
+            ('嗯……我刚睡醒。', 'wake'),
+            ('哎呀，我吓了一跳！', 'panic'),
+            ('我有点不太相信。', 'suspicious'),
+            ('我都想躲起来了。', 'hide'),
+            ('我不太开心。', 'annoyed'),
+            ('我今天很开心！', 'wink'),
+            ('我刚才也没生气。', None),
+            ('我开心不起来。', None),
+            ('我生气了才怪。', None),
+            ('你生气了吧？', None),
+            ('「我真的生气了！」', None),
+            ('[motion=stomping]', None),
+            ('{"motion":"reading"}', None),
+        ):
+            with self.subTest(answer=answer):
+                self.assertEqual(choose_expression('你现在心情怎么样？', answer), key)
+
+    def test_personal_invitations_and_first_person_replies(self):
+        for question, answer, action in (
+            ('陪我看会儿书吧', '好呀。', 'reading'),
+            ('你能陪我一起读书吗？', '嗯！', 'reading'),
+            ('茜特菈莉，喝口水吧！', '好。', 'drinking'),
+            ('你怎么了？', '哼，我真的生气了！', 'stomping'),
+            ('跺跺脚', '哼！', 'stomping'),
+            ('你现在在做什么？', '我在看小说。', 'reading'),
+            ('陪我聊聊', '我想喝口茶。', 'drinking'),
+        ):
+            with self.subTest(question=question, answer=answer):
+                self.assertEqual(choose_reaction(question, answer).motion, action)
+
+    def test_no_actions_from_refusals_quotes_facts_or_model_directives(self):
+        for question, answer in (
+            ('喝口水吧', '我不能喝水。'),
+            ('陪我读书', '我现在不太方便，没法陪你。'),
+            ('不要跺脚', '我真的生气了！'),
+            ('别出声，早安', '早安呀。'),
+            ('“陪我读书”', '好。'),
+            ('`喝口水`', '好。'),
+            ('陪我聊聊', '`我想看书`'),
+            ('看书有什么好处？', '我在看书。'),
+            ('早安，帮我看张图片', '我想喝点水。'),
+            ('你生气了吗？', '我没有生气。'),
+            ('今天几号？', '我很开心。'),
+            ('陪我聊聊', '我渴了。' * 40 + '我在喝水。'),
+        ):
+            with self.subTest(question=question, answer=answer):
+                self.assertIsNone(choose_reaction(question, answer))
 
     def test_explicit_wink_request_has_priority(self):
         self.assert_cases(

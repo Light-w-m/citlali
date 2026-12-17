@@ -1,9 +1,12 @@
-"""Verify successful chat replies display only passive blush/wink stickers."""
+"""Exercise the chat and animation windows with offline replies and silent audio."""
 
 import ctypes as C
+import importlib
 import json
 import sys
+import threading
 import time
+import types
 from pathlib import Path
 from unittest.mock import patch
 
@@ -11,6 +14,29 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'src'))
+packaged = '--packaged' in sys.argv
+if packaged:
+    from PyInstaller.archive.readers import CArchiveReader
+
+    archive = CArchiveReader(str(ROOT / 'work/dist/Citlali.exe'))
+    embedded = archive.open_embedded_archive(
+        next(n for n, v in archive.toc.items() if v[-1] == 'z')
+    )
+    for name in (
+        'animation.playback',
+        'ui.expressions',
+        'ui.chat_reactions',
+        'ui.chat_window',
+        'app',
+    ):
+        fullname = 'citlali_pet.' + name
+        parent, _, attr = fullname.rpartition('.')
+        module = types.ModuleType(fullname)
+        module.__package__ = parent
+        sys.modules[fullname] = module
+        setattr(importlib.import_module(parent), attr, module)
+        exec(embedded.extract(fullname), module.__dict__)
+
 sys.argv += [
     '--qa-seconds',
     '120',
@@ -63,6 +89,8 @@ def send(question, answer='收到啦。'):
 
 
 def preview(key):
+    if '--preview' not in sys.argv:
+        return
     badge = pet.expression
     box = (
         min(pet.x, badge.x),
@@ -94,6 +122,59 @@ def check_panel_clear():
         or badge.y + badge.height <= rect.top
         or badge.y >= rect.bottom
     ), 'Sticker covered chat'
+
+
+def reset_reaction():
+    pet.show_expression(None)
+    pet.last_chat_expression_at = float('-inf')
+
+
+def wait_for(predicate, seconds):
+    deadline = time.monotonic() + seconds
+    while not predicate() and time.monotonic() < deadline:
+        pump(0.015)
+    assert predicate(), (pet.current, pet.clock.pending, pet.elapsed, errors)
+
+
+def slow_reply(interrupt=None, fail=False):
+    reset_reaction()
+    ready = threading.Event()
+
+    def reply(*args):
+        assert ready.wait(6)
+        if fail:
+            raise deepseek.ChatError('测试失败')
+        return '我有点困了。'
+
+    with (
+        patch.object(deepseek, 'load_api_key', return_value='test-only'),
+        patch.object(deepseek, 'ask', side_effect=reply) as ask,
+    ):
+        chat.set_text('input', '陪我聊聊')
+        chat.send()
+        try:
+            pump()
+            assert chat.busy and pet.expression is None
+            chat.thinking_at = time.perf_counter() - 0.02
+            wait_for(lambda: pet.expression and pet.expression.paint_future is None, 2)
+            badge = pet.expression
+            assert isinstance(badge, app.ThinkingBadge)
+            assert win32.user.SendMessageW(badge.hwnd, 0x0084, 0, 0) == -1
+            check_panel_clear()
+            before = C.string_at(badge.bits, badge.width * badge.height * 4)
+            assert min(before[3::4]) == 0 and max(before[3::4]) == 255
+            chat.thinking_at -= 0.25
+            pump(0.07)
+            assert before != C.string_at(badge.bits, len(before))
+            if interrupt:
+                interrupt()
+                assert badge.hwnd is None
+        finally:
+            ready.set()
+        wait_for(lambda: not chat.busy, 3)
+        assert ask.call_count == 1
+        assert badge.hwnd is None
+        assert pet.expression_key == (None if fail or interrupt else 'sleep')
 
 
 try:
@@ -166,7 +247,8 @@ try:
     send('你真可爱')
     assert pet.expression is None
     pet.reset_drag()
-    chat.show_settings(True)
+    with patch.object(deepseek, 'load_api_key', return_value='test-only'):
+        chat.show_settings(True)
     chat.results.put(('你真可爱', '收到啦。', None))
     pump()
     assert pet.expression is None
@@ -183,10 +265,47 @@ try:
     assert pet.expression is None
     send('不要眨眼。', '收到啦。')
     assert pet.expression is None
+    slow_reply()
+    slow_reply(fail=True)
+    slow_reply(lambda: (chat.close(), chat.open()))
+    slow_reply(lambda: (pet.set_hidden(True), pet.set_hidden(False)))
+    pet.paused = True
+    send('陪我看会儿书吧')
+    assert not pet.expression and not pet.clock.pending
+    pet.paused = False
+    pet.switch('reading')
+    send('喝口水吧')
+    assert pet.clock.pending == 'reading' and not pet.clock.once
+    pet.switch('standing')
+    reset_reaction()
+    send('喝口水吧')
+    assert pet.clock.once and pet.clock.pending == 'drinking'
+    chat.close()
+    assert not pet.clock.pending and not pet.clock.once
+    chat.open()
+    for action, auto, question in (
+        ('reading', False, '陪我看会儿书吧'),
+        ('drinking', True, '喝口水吧'),
+    ):
+        reset_reaction()
+        pet.switch('standing', auto)
+        send(question)
+        wait_for(lambda: pet.current == action, 5)
+        assert pet.clock.once and pet.clock.automatic == auto
+        wait_for(lambda: pet.current == 'standing', 22)
+        assert not pet.clock.once and pet.auto == pet.clock.automatic == auto
+    reset_reaction()
+    send('你怎么了？', '哼，我真的生气了！')
+    assert pet.expression_key == 'shake_angry' and pet.stomp_motion.visible
+    wait_for(lambda: not pet.stomp_motion.visible, 8)
+    assert pet.current == 'standing' and pet.clock.automatic
     assert not errors, errors
     report = {
         'successful_chat_reply_triggers_blush_and_wink': True,
-        'only_existing_blush_and_wink_assets': True,
+        'packaged_chat_and_playback_code': packaged,
+        'thinking_badge_animates_and_clears_on_success_error_close_and_fullscreen': True,
+        'reading_drinking_and_stomp_return_to_original_mode': True,
+        'pause_manual_selection_and_close_override_chat_actions': True,
         'expression_seconds': 5,
         'minimum_interval_seconds': 15,
         'cooldown_boundary_and_no_replacement': True,

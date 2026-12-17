@@ -1,6 +1,9 @@
 {
   "successful_chat_reply_triggers_blush_and_wink": true,
-  "only_existing_blush_and_wink_assets": true,
+  "packaged_chat_and_playback_code": true,
+  "thinking_badge_animates_and_clears_on_success_error_close_and_fullscreen": true,
+  "reading_drinking_and_stomp_return_to_original_mode": true,
+  "pause_manual_selection_and_close_override_chat_actions": true,
   "expression_seconds": 5,
   "minimum_interval_seconds": 15,
   "cooldown_boundary_and_no_replacement": true,
