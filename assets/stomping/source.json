@@ -797,12 +797,12 @@
   },
   "files": {
     "pet-frames.bin": {
-      "bytes": 94846470,
-      "sha256": "84212b360ddb7cafafc4be35de07eda30d95562877a3298a73a26f72de9fc52a"
+      "bytes": 94842573,
+      "sha256": "0b3a96a05394c2db7e894d267687ae6c2c2ab576d4dd1615d02caca124baba8d"
     },
     "pet-frames.json": {
       "bytes": 28169,
-      "sha256": "da95c16b89cb5c9a659fdba93daad7de0715faf77e81bd672aa8ea7b500f5170"
+      "sha256": "3d03edc2a9c4e67ef227936cbae9d4ea151c59dd6423ff6e8712676dd7f69712"
     }
   },
   "handoff_repair": {
@@ -1116,7 +1116,7 @@
     "endpoint": "pixel-exact standing frame 0; continue at standing frame 1",
     "runtime_outro_blending": false,
     "endpoint_camera_or_pose_cut": false,
-    "reference_frame0_sha256": "83b16fceedcc1954214888233e99da2b3e94f243f57a81d2736dcba0bfe6aff5"
+    "reference_frame0_sha256": "12a5728e0db245f37164b1eed08a11e75d7cd0a7a73c10ae07cc17cca2c1ae64"
   },
   "internal_background_cleanup": {
     "version": 1,
@@ -1760,5 +1760,10 @@
     "script": "work/smooth_motion.py",
     "source_sha256": "d2ad0597f3c3ae98a0e357038bd3a6a8c453a6d005063271ab42e384953fcaee",
     "method": "Redistribute settled poses over the frozen tail, retaining the full filmed recovery and idle endpoint."
+  },
+  "cyan_detail_repair": {
+    "script": "work/repair_cyan_details.py",
+    "source_pack_sha256": "84212b360ddb7cafafc4be35de07eda30d95562877a3298a73a26f72de9fc52a",
+    "ribbon_frames": 49
   }
 }

@@ -1,10 +1,13 @@
 """Check the repaired embedded idle and several real cold/warm loop cycles."""
 
+import hashlib
+import io
 import json
 import statistics
 import subprocess
 from pathlib import Path
 
+from PIL import Image
 from PyInstaller.archive.readers import CArchiveReader
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -20,6 +23,20 @@ checksums = json.loads((ROOT / 'assets/source-checksums.json').read_text())['fil
 for name, expected in checksums.items():
     assert pack['source_files']['assets/' + name] == expected
 assert len(pack['animations']['standing']['frames']) == 153
+# Every cut back to idle is a standalone lossless tile. Verify the pixels
+# in the frozen EXE, including the repaired ribbon, on the full canvas.
+payload = archive.extract(names['assets/' + pack['data']])
+shared_hash = manifest['cyan_detail_repair']['shared_frame_sha256']
+for action in ('standing', 'reading', 'drinking', 'stomping'):
+    frames = pack['animations'][action]['frames']
+    for number in (-1,) if action == 'stomping' else (0, -1):
+        offset, size, x, y, right, bottom = frames[number]['native']
+        with Image.open(io.BytesIO(payload[offset : offset + size])) as tile:
+            assert tile.size == (right - x, bottom - y)
+            pose = Image.new('RGBA', tuple(pack['canvas']))
+            pose.paste(tile.convert('RGBA'), (x, y))
+            assert hashlib.sha256(pose.tobytes()).hexdigest() == shared_hash, (action, number)
+del payload
 samples = []
 for scale in (1, 1.3):
     subprocess.run(
@@ -65,9 +82,7 @@ report = {
     'embedded_repaired_assets_match': True,
     'costume_colour_validation': 'standing-ribbon-validation.json',
     'background_cleanup_validation': 'standing-blue-validation.json',
-    'shared_endpoint_rgba_sha256': manifest['standing_background_cleanup'][
-        'shared_endpoint_rgba_sha256'
-    ],
+    'shared_endpoint_rgba_sha256': shared_hash,
     'all_cold_and_warm_loops_smooth': True,
     'samples': samples,
 }

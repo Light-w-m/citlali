@@ -20,7 +20,7 @@
       "native_and_default_frames_compared": 945,
       "exact_rgba_frames": 2,
       "motion_display_psnr_db": 44.16,
-      "worst_display_psnr_db": 41.96,
+      "worst_display_psnr_db": 41.98,
       "additional_sizes_compared": 44,
       "random_seeks_compared": 4
     },
@@ -35,7 +35,7 @@
     "stomping": {
       "native_and_default_frames_compared": 296,
       "exact_rgba_frames": 2,
-      "motion_display_psnr_db": 43.88,
+      "motion_display_psnr_db": 43.89,
       "worst_display_psnr_db": 42.34,
       "additional_sizes_compared": 20,
       "random_seeks_compared": 4
@@ -60,6 +60,6 @@
   "all_alpha_offsets_and_timings_identical": true,
   "idle_and_all_endpoints_pixel_identical": true,
   "native_cache_peak_bytes": 6639024,
-  "standing_loop_cache_peak_bytes": 8361061,
-  "compact_pack_bytes": 87591200
+  "standing_loop_cache_peak_bytes": 8360346,
+  "compact_pack_bytes": 87442516
 }

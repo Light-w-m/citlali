@@ -755,5 +755,31 @@
       830
     ],
     "method": "Track the original blue rim, restore occluded details and remove the floor reflection before packing."
+  },
+  "cyan_detail_repair": {
+    "script": "work/repair_cyan_details.py",
+    "recording_sha256": "79e71bfce3df0d01a6ad8b663c6d7826d3c10a4701c3e1f847e9dde3b10c6cb7",
+    "reading_recording_sha256": "bc215f2f3c1b01579b682f73aaa616c5039b374753655f97abe4c4b562508354",
+    "source_sha256": {
+      "standing-obs.webp": "d5f526109bf1461ba8d45182885a8115c41079e83161a845c465752c4c94b17e",
+      "reading-obs.webp": "901268c805dbc7aca93dc8515c6004b1b84feed7380de37c232f37abc95a3f8a",
+      "drinking-obs.webp": "1d8c93d2a2b1034f165be4621d6123dc2fbae68f1e91229c03e634efa4f257de"
+    },
+    "method": "Restore only missing opacity with registered OBS colours inside the ribbon, brooch and drink emblem.",
+    "repaired_frames": {
+      "standing": {
+        "ribbon": 40
+      },
+      "reading": {
+        "ribbon": 25,
+        "brooch": 1
+      },
+      "drinking": {
+        "ribbon": 12,
+        "emblem": 547,
+        "brooch": 126
+      }
+    },
+    "shared_frame_sha256": "12a5728e0db245f37164b1eed08a11e75d7cd0a7a73c10ae07cc17cca2c1ae64"
   }
 }

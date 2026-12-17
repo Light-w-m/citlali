@@ -61,6 +61,36 @@ def check_drinking_pillow(alpha, index, previous):
     return None
 
 
+def check_cyan_details(alpha, name, n):
+    """Even one keyed frame lets the desktop flash through the costume."""
+    if (
+        name == 'standing'
+        or (name == 'reading' and (n < 12 or n >= 780))
+        or (name == 'drinking' and (n < 12 or n >= 932))
+        or (name == 'stomping' and n >= 245)
+    ):
+        # Stomp interpolation rounds some opaque fabric down by one level.
+        minimum = 254 if name == 'stomping' else 255
+        assert alpha[277:302, 435:462].min() >= minimum, (name, n, 'ribbon')
+    if name == 'reading' and 658 <= n <= 660:
+        assert alpha[228:242, 476:490].min() == 255, (name, n, 'brooch')
+    if name == 'drinking':
+        # Test solid interiors over the entire movement, including frames
+        # which were intact in the original. Avoid the moving sleeve gaps.
+        for start, end, x, y, right, bottom in (
+            (19, 32, 399, 365, 440, 405),
+            (30, 100, 412, 315, 444, 415),
+            (290, 319, 425, 295, 466, 415),
+            (320, 759, 420, 325, 470, 415),
+            (760, 816, 403, 325, 451, 368),
+            (760, 816, 399, 371, 459, 427),
+            (817, 836, 390, 380, 427, 424),
+            (837, 842, 381, 384, 408, 409),
+        ):
+            if start <= n <= end:
+                assert alpha[y:bottom, x:right].min() == 255, (name, n, 'brooch or emblem')
+
+
 def scan(folder, name, idle, check):
     first = last = None
     previous_rim = None
@@ -75,6 +105,7 @@ def scan(folder, name, idle, check):
         if name.startswith('walking_'):
             soles.append(int(np.where(image[:, :, 3] > 128)[0].max()))
         if check:
+            check_cyan_details(image[:, :, 3], name, n)
             if name == 'drinking':
                 previous_rim = check_drinking_pillow(image[:, :, 3], n, previous_rim)
             if name == 'drinking' and n in range(25, 36):
@@ -116,6 +147,7 @@ def validate(source, output):
         'actions': {},
     }
     idle = np.asarray(Image.open(source / 'standing-obs.webp').convert('RGBA'))
+    repaired_idle = np.asarray(Image.open(output / 'standing-obs.webp').convert('RGBA'))
     for name in (
         'standing',
         'drinking',
@@ -126,7 +158,7 @@ def validate(source, output):
         'walking_right',
     ):
         before, timing, _ = scan(source, name, idle, False)
-        after, new, changes = scan(output, name, idle, True)
+        after, new, changes = scan(output, name, repaired_idle, True)
         print(name, before, after, flush=True)
         assert new == (timing[:176] if name == 'dragging' else timing)
         if name in ('standing', 'drinking', 'reading', 'stomping'):
