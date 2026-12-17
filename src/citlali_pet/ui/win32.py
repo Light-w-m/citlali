@@ -25,6 +25,10 @@ class POINT(C.Structure):
     _fields_ = [('x', W.LONG), ('y', W.LONG)]
 
 
+class LASTINPUTINFO(C.Structure):
+    _fields_ = [('cbSize', W.UINT), ('dwTime', W.DWORD)]
+
+
 class MONITORINFO(C.Structure):
     _fields_ = [('cbSize', W.DWORD), ('monitor', W.RECT), ('work', W.RECT), ('flags', W.DWORD)]
 
@@ -85,6 +89,8 @@ def signature(lib, name, result, *args):
 
 
 signature(kernel, 'GetModuleHandleW', W.HMODULE, W.LPCWSTR)
+signature(kernel, 'GetTickCount', W.DWORD)
+signature(user, 'GetLastInputInfo', W.BOOL, C.POINTER(LASTINPUTINFO))
 signature(kernel, 'CreateMutexW', W.HANDLE, C.c_void_p, W.BOOL, W.LPCWSTR)
 signature(kernel, 'CloseHandle', W.BOOL, W.HANDLE)
 signature(winmm, 'timeBeginPeriod', W.UINT, W.UINT)
@@ -192,6 +198,15 @@ class PAINTSTRUCT(C.Structure):
 def rgb(value):
     r, g, b = bytes.fromhex(value.lstrip('#'))
     return r | g << 8 | b << 16
+
+
+def idle_seconds():
+    """Only ask Windows for the last input time in the current session."""
+    info = LASTINPUTINFO(C.sizeof(LASTINPUTINFO))
+    if not user.GetLastInputInfo(C.byref(info)):
+        return None
+    # Both tick counts are unsigned milliseconds and wrap after ~49.7 days.
+    return ((kernel.GetTickCount() - info.dwTime) & 0xFFFFFFFF) / 1000
 
 
 def monitor_info(x, y):

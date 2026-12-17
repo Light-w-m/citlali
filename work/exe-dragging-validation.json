@@ -1,10 +1,10 @@
 {
-  "fps": 59.96233771506,
-  "p95_frame_ms": 18.083800008753315,
-  "frames_drawn": 607,
+  "fps": 59.911275263460695,
+  "p95_frame_ms": 18.046199998934753,
+  "frames_drawn": 606,
   "complete_loops": 3,
   "returns_to_previous_action": true,
-  "render_mean_ms": 0.9765851151531169,
+  "render_mean_ms": 0.8969619235028273,
   "peak_cache_frames": 12,
   "peak_cache_mib": 8.298145294189453
 }

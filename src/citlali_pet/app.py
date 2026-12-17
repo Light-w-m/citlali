@@ -29,7 +29,14 @@ from .ui import win32
 from .ui.chat_reactions import choose_reaction
 from .ui.chat_window import ChatWindow
 from .ui.cursors import system_cursors
-from .ui.expressions import ExpressionBadge, ExpressionPicker, StickerLibrary, ThinkingBadge
+from .ui.daily_routine import DailyRoutine
+from .ui.expressions import (
+    ExpressionBadge,
+    ExpressionPicker,
+    GreetingBadge,
+    StickerLibrary,
+    ThinkingBadge,
+)
 from .ui.menu_view import ACTIONS, SCALES, MenuCommand
 from .ui.pet_interaction import PetClicks, hit_region, opaque_at
 from .ui.pet_menu import PinkMenu, monitor_work_area
@@ -106,6 +113,8 @@ class DesktopPet:
         self.fullscreen_hidden = False
         # Scripted playback measurements must not depend on the user's desktop.
         self.next_screen_check = math.inf if self.qa_mode else 0.0
+        self.next_daily_check = math.inf if self.qa_mode else 0.0
+        self.daily = DailyRoutine()
         self.animations = {}
         self.popup = None
         self.chat = None
@@ -493,6 +502,8 @@ class DesktopPet:
     def set_hidden(self, hidden):
         self.fullscreen_hidden = hidden
         if hidden:
+            self.daily.reset_presence()
+            self.dismiss_greeting()
             self.clicks.cancel()
             if self.chat:
                 self.chat.cancel_reaction()
@@ -516,6 +527,48 @@ class DesktopPet:
                 user.ShowOwnedPopups(self.chat.hwnd, True)
             # Never charge time spent hidden to the animation or voice clock.
             self.last_tick = time.perf_counter()
+            if not self.qa_mode:
+                self.next_daily_check = 0.0
+
+    def check_daily(self, now):
+        if now < self.next_daily_check:
+            return
+        self.next_daily_check = now + 1.0
+        available = not (
+            self.paused
+            or self.fullscreen_hidden
+            or self.click_through
+            or self.popup
+            or self.expression
+            or (self.chat and self.chat.hwnd)
+            or self.walking.visible
+            or self.stomp_motion.visible
+            or self.drag_motion.visible
+            or self.drag_offset
+            or self.clicks.pending
+            or self.clock.pending
+            or self.clock.once
+            or (self.voice_manual and self.voice_player.current_id is not None)
+        )
+        was_quiet = self.daily.quiet
+        idle = None if self.paused else win32.idle_seconds()
+        greeting = self.daily.sample(now, time.localtime().tm_hour, idle, available=available)
+        self.clock.night = self.daily.night
+        if greeting or (was_quiet and not self.daily.quiet):
+            self.voice_actions.defer(cancel_drinking=True)
+            self.walking_speech.defer()
+        if greeting:
+            try:
+                self.stickers.path(greeting.sticker)
+            except FileNotFoundError:
+                return
+            self.expression = GreetingBadge(self, win32, greeting)
+            self.expression.open(self.x, self.y)
+            self.expression_expires_at = now + 5.0
+
+    def dismiss_greeting(self):
+        if isinstance(self.expression, GreetingBadge):
+            self.show_expression(None)
 
     def tick(self):
         self.check_fullscreen(time.perf_counter())
@@ -547,6 +600,7 @@ class DesktopPet:
         if region:
             self.show_interaction_expression(region)
         self.voice_player.poll()
+        self.check_daily(now)
         if self.popup:
             self.popup.refresh()
         if self.walking.visible:
@@ -625,7 +679,9 @@ class DesktopPet:
             if self.clock.once and self.current == 'reading':
                 self.play_chat_voice('闲聊·小说')
         if not self.qa_mode and not interacting and not self.paused:
-            self.update_automatic_voice(dt)
+            self.update_automatic_voice(
+                dt, quiet=self.daily.quiet or isinstance(self.expression, GreetingBadge)
+            )
         animation = self.animations[self.current]
         t = self.elapsed % animation['duration']
         index = min(bisect_right(animation['endpoints'], t), len(animation['frames']) - 1)
@@ -735,7 +791,7 @@ class DesktopPet:
                     dt,
                     player.current_id,
                     {r['title'] for r in self.voices.records},
-                    enabled=not player.muted and player.volume > 0,
+                    enabled=not self.daily.quiet and not player.muted and player.volume > 0,
                     busy=isinstance(self.popup, VoicePicker),
                 )
                 if title:
@@ -893,6 +949,7 @@ class DesktopPet:
         self.popup.open(p.x, p.y)
 
     def open_chat(self):
+        self.dismiss_greeting()
         self.clicks.cancel()
         if self.fullscreen_hidden:
             self.set_hidden(False)
@@ -1103,7 +1160,7 @@ class DesktopPet:
             self.expression_expires_at = None
         logging.info('Expression %s', key)
 
-    def update_automatic_voice(self, seconds):
+    def update_automatic_voice(self, seconds, *, quiet=False):
         player = self.voice_player
         busy = player.current_id is not None
         if self.current == 'drinking':
@@ -1116,7 +1173,7 @@ class DesktopPet:
             self.clock.cycle,
             position=self.clock.position,
             # The usual drinking line is about alcohol, not a request for water.
-            enabled=not self.clock.once and not player.muted and player.volume > 0,
+            enabled=not quiet and not self.clock.once and not player.muted and player.volume > 0,
             busy=busy,
             paused=self.paused,
             automatic=self.clock.automatic,
@@ -1217,6 +1274,8 @@ class DesktopPet:
                     return 0
             if msg in (0x0200, 0x0201, 0x0203, 0x0205, 0x020A, 0x0100):
                 self.active_until = time.perf_counter() + self.IDLE_AFTER
+                if msg != 0x0200:
+                    self.dismiss_greeting()
             if msg in (0x0201, 0x0203):
                 if self.chat:
                     self.chat.cancel_reaction()

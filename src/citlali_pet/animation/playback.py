@@ -34,8 +34,14 @@ class Playback:
         self._seed = random.getrandbits(64) if seed is None else seed
         self._recent = ()
         self.next_action = None
-        self.hold = 0.0
+        self.night = False
+        self._day_hold = 0.0
         self.cycle = 0
+
+    @property
+    def hold(self):
+        # A time change never redraws a planned action or cuts the current clip.
+        return self._day_hold * (3 if self.night else 1)
 
     @property
     def requested(self):
@@ -73,7 +79,7 @@ class Playback:
         # seed and immutable history so previews never consume a real draw.
         rng = random.Random(self._seed)
         self._seed = rng.getrandbits(64)
-        self.hold = rng.uniform(*self.STANDING_INTERVAL)
+        self._day_hold = rng.uniform(*self.STANDING_INTERVAL)
         actions = [name for name in ('reading', 'drinking') if name in self.durations]
         if len(actions) > 1 and len(self._recent) == 2 and self._recent[0] == self._recent[1]:
             actions.remove(self._recent[0])

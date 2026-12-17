@@ -261,6 +261,47 @@ class ExpressionBadge(PinkMenu):
         return super().window_proc(hwnd, message, wparam, lparam)
 
 
+class GreetingBadge(ExpressionBadge):
+    """A short, silent aside. Keep the whole card clear of the current pose."""
+
+    title = '茜特菈莉 · 问候'
+    follow = PinkMenu.follow
+
+    def __init__(self, owner, api, greeting):
+        super().__init__(owner, api, greeting.sticker)
+        self.greeting = greeting
+
+    def dimensions(self):
+        scale = min(1.5, max(0.9, self.owner.scale, self.dpi))
+        return round(222 * scale), round(80 * scale)
+
+    def position(self, x, y):
+        left, top, right, bottom = self.owner.popup_bounds()
+        work = monitor_work_area(self.api, (left + right) // 2, (top + bottom) // 2)
+        x = (left + right - self.width) // 2
+        y = top - self.height - self.gap
+        if y < work.top + 4:
+            x = right + self.gap
+            if x + self.width > work.right - 4:
+                x = left - self.width - self.gap
+            y = top
+        return (
+            max(work.left + 4, min(x, work.right - self.width - 4)),
+            max(work.top + 4, min(y, work.bottom - self.height - 4)),
+        )
+
+    def render_pixels(self, state, hover, dpi):
+        image = Image.new('RGBA', (666, 240))
+        draw = ImageDraw.Draw(image)
+        draw.rounded_rectangle((3, 3, 662, 213), 48, '#fff8fb', '#dfadca', 4)
+        draw.ellipse((110, 205, 138, 233), '#fff8fb', '#dfadca', 4)
+        sticker = self.owner.stickers.image(self.key, 168)
+        image.alpha_composite(sticker, (107 - sticker.width // 2, 108 - sticker.height // 2))
+        draw.text((206, 66), self.greeting.title, '#924967', font(46, True), anchor='lm')
+        draw.text((206, 145), self.greeting.text, '#674757', font(43), anchor='lm')
+        return rgba_pixels(image.resize((self.width, self.height), Image.Resampling.LANCZOS))
+
+
 class ThinkingBadge(ExpressionBadge):
     """Reuse the passive sticker window and its chat-aware placement."""
 
